@@ -1,0 +1,244 @@
+# Firmware Architect: Decisions
+
+> **Sürüm:** v1.0 · **Tarih:** 2026-12-07 (Phase 0'da yazıldı, tam oyunun ardından güncellendi)
+> **Kapsam:** I. Open Design Decisions (açık kararlar) ve sonuçları, verilmiş kararların kaydı (decision log).
+> Kullanıcı tam oyunu istedi ve geri kalan kararları bana bıraktı. Her açık konunun altındaki **Sonuç** satırı
+> oyunda gerçekte ne yapıldığını söyler.
+> Spec §33: "kararları gerekçeleriyle kaydet". Yeni karar eklenirken ID'ler değişmez. Geri alınan karar silinmez, **Superseded** olarak işaretlenir.
+
+---
+
+## 1. Açık konular (I) ve sonuçları
+
+Phase 0'da önerilen seçenek **kalın**. Altındaki **Sonuç** satırı v1.0'daki durumu verir.
+
+### OD-01 Tıklama mekaniğinin rolü
+
+| Seçenek | Etki |
+|---|---|
+| **A. USER butonu: `1 + %2 × gelir`, ≤ 15/sn (mevcut model)** | İlk dakikayı hızlandırır (ilk alım 10 sn → 1 sn), sonra küçük bir bonus olarak kalır. Idle oyuncuyu cezalandırmaz. |
+| B. Sabit değer (1 kredi) | İlk 30 sn dışında anlamsız. |
+| C. Gelirin büyük oranı (%10+) | Aktif oyunu zorunlu kılar, idle doğasıyla çatışır. Autoclicker sorunu doğar. |
+| D. Tıklama yok | Spec §29 MVP'de "manuel işlem butonu veya tıklama mekaniği" istiyor. |
+
+**Öneri: A.** Simülasyonda 4 tık/sn ile oynayan oyuncu Era 2'ye ~2 dk önce ulaştı. Fark anlamlı ama zorlayıcı değil.
+
+**Sonuç: A uygulandı.** "Process a sample" butonu ve Space tuşu: `1 + %2 × gelir`, saniyede en fazla 15. Prestij perk'i "Hands-on Debugging" değerini artırır.
+
+### OD-02 Uygulama açıkken arka plan sekmesi
+
+| Seçenek | Etki |
+|---|---|
+| **A. Uygulama açıkken geçen her saniye tam verim** | Basit ve adil. Ekonomi kesin entegrasyon kullandığı için tarayıcı throttling'inin önemi yok. |
+| B. N dakikadan uzun gizli kalırsa offline verimliliği uygula | "Sekmeyi açık bırak" istismarını engeller ama oyuncuya ceza gibi gelir ve karmaşıktır. |
+
+**Öneri: A.** Tek oyunculu bir oyunda istismarın maliyeti yok. Offline verimlilik yalnızca uygulama kapalıyken uygulanır.
+
+**Sonuç: B'ye yakın bir çözüm (D-029).** Tarayıcılar gizli sekmede `requestAnimationFrame`'i durdurur. Döngü sekme gizlenince kaydedip durur, geri gelince aradaki süre çevrimdışı ilerleme olarak (offline verim, 8 saat sınırı, hız çarpanı) eklenir ve raporlanır. Arka planda simülasyon koşmaz, pil harcanmaz.
+
+### OD-03 Termal model: steady-state mi, dinamik mi?
+
+| Seçenek | Etki |
+|---|---|
+| **A. Steady-state ekonomi + görsel olarak gecikmeli sıcaklık göstergesi** | Preview = gerçek sonuç. Offline tutarlı. Test edilebilir. |
+| B. Termal kütle (sıcaklık zamanla değişir) | Daha gerçekçi ama gelir zamana bağlı olur. Preview ve offline hesabı zorlaşır. |
+
+**Öneri: A.** Dinamik termal davranış Phase 7'de **Turbo Boost** mekaniği olarak gelebilir (kısa süreli overclock patlaması, aktif oyuncu ödülü).
+
+**Sonuç: A uygulandı.** Sıcaklık steady-state hesaplanır. Turbo Boost yapılmadı.
+
+### OD-04 Güç aşımı: throttling mi, brownout/reset mi?
+
+| Seçenek | Etki |
+|---|---|
+| **A. Clock kısılır (graceful degradation)** | Spec §10.7 ile uyumlu: sistem tamamen durmaz. Tek formül. |
+| B. Brownout: periyodik reset, gelir kaybı | Gerçekçi ama cezalandırıcı ve rastgele hissettirir. Steady-state'i bozar. |
+
+**Öneri: A.** Gerçek davranış Encyclopedia'da "Game abstraction" notuyla anlatılır.
+
+**Sonuç: A uygulandı.** Güç aşımı clock'u kısar. Ayrıca güç sınırına yakın tasarımlarda geçici "Brownout Warning" olayı çıkabilir (D-034). Ansiklopedide "How the Game Simplifies" girdisi var.
+
+### OD-05 MVP'de Era 3'ün kapsamı
+
+| Seçenek | Etki |
+|---|---|
+| **A. Yalnızca giriş: RTOS finali + "Era 3" teaser'ı** | MVP ~85 dk. Hipotez testi için yeterli. İçerik maliyeti düşük. |
+| B. Era 3 tam (message queues, deadline miss, öncelikler) | +3–5 hafta içerik ve mekanik. Hipotez doğrulanmadan risk. |
+
+**Öneri: A.** Spec §29 MVP'nin amacını hipotez testi olarak tanımlıyor.
+
+**Sonuç: geçersiz (superseded).** Kullanıcı MVP yerine tam oyunu istedi. Era 3–6 eksiksiz yapıldı (D-024).
+
+### OD-06 Geliri düşüren satın almalar
+
+| Seçenek | Etki |
+|---|---|
+| **A. İzin ver, preview uyarsın, onay iste (ayardan kapatılabilir)** | Trade-off'lar gerçek kalır (ör. termal sınırda overclock −%3,8). Oyuncu öğrenir. |
+| B. Engelle | Güvenli ama trade-off'ları öldürür ve "neden alamıyorum?" sorusunu doğurur. |
+| C. Sessizce izin ver | Kötü sürpriz (SPI L1 −%44). |
+
+**Öneri: A.** Fiziksel olarak imkânsız durumları ise kurulum kapıları zaten engelliyor (D-008).
+
+**Sonuç: A uygulandı.** Kartta "Lowers income" rozeti, onay penceresi gelir düşüşünü, trade-off'u ve darboğazın nereye kayacağını gösterir. Ayarlardan kapatılabilir.
+
+### OD-07 Progressive disclosure: gizlemek mi, kilitli göstermek mi?
+
+| Seçenek | Etki |
+|---|---|
+| A. Her şeyi baştan kilitli göster | Hedefleri görünür kılar ama ilk ekran 25 kartla boğulur. |
+| B. Koşul sağlanana kadar tamamen gizle | Sade ama oyuncu neyin geleceğini bilmez. |
+| **C. Hibrit: mevcut çağın kartları ihtiyaç doğunca açılır. Bir sonraki çağın yalnızca anahtar yükseltmesi teaser olarak görünür.** | İlk ekran 2 kart, ama "32-bit MCU" hedefi erkenden görünür. |
+
+**Öneri: C.** Kurallar: [GAME_DESIGN.md §B.7](GAME_DESIGN.md).
+
+**Sonuç: C uygulandı.** Her çağın anahtar yükseltmesi (`teaser`) koşullar sağlanmadan kilitli görünür. Metrikler ve kategoriler ilk ihtiyaçta açılır.
+
+### OD-08 İçerik değişince eski kayıtlar
+
+| Seçenek | Etki |
+|---|---|
+| **A. Kaldırılan veya düşürülen seviyelerin bedeli güncel fiyattan iade edilir** | Oyuncu kaybetmez. Migration basit kalır. |
+| B. Eski seviyeler korunur (grandfathering) | Denge bozulur, iki ekonomi birden yaşar. |
+| C. Kayıt sıfırlanır | Kabul edilemez (spec §27.4). |
+
+**Öneri: A.**
+
+**Sonuç: kısmen.** Kayıt yükleyici bilinmeyen içeriği düşürür, sayıları onarır, sürüm migration'larını sırayla çalıştırır ve daha yeni sürümün kaydını reddeder. İade mekanizması henüz yazılmadı, çünkü hiçbir içerik kaldırılmadı. İlk kaldırmada eklenmeli.
+
+### OD-09 Büyük sayılar
+
+| Seçenek | Etki |
+|---|---|
+| **A. MVP'de `number` (double)** | MVP değerleri < 10¹⁵. Tam sayı doğruluğu korunur, bağımlılık yok. |
+| B. Baştan `break_infinity.js` benzeri mantissa/üs | Prestige ve uzun oyun için gerekli olabilir. MVP'de gereksiz karmaşıklık. |
+
+**Öneri: A.** Sayı biçimlendirici ve ekonomi API'si `number` dışına taşınabilecek şekilde tek modülde tutulur. Prestige tasarlanırken yeniden değerlendirilir.
+
+**Sonuç: A uygulandı.** Tam oyun ~10¹⁶ krediye ulaşıyor, prestijle daha yukarı çıkabiliyor. `double` 10³⁰⁸'e kadar yetiyor. Biçimlendirici `Vg` (10⁶³) sonrasında bilimsel gösterime geçiyor, ayarlardan bilimsel gösterim seçilebiliyor.
+
+### OD-10 İçerik uzunluğu: spec'in 5 saat/24 saat hedefleri
+
+| Seçenek | Etki |
+|---|---|
+| **A. MVP ~85 dk aktif oyun. 5 sa/24 sa hedefleri Phase 7 (Era 3+, prestige).** | Hipotezi hızlı test eder. İçerik ~85. dakikada tükenir, gelir 57.300/sn'de düzleşir. |
+| B. Maliyetleri ölçekleyip aynı içeriği 3–5 saate yay | Bütün maliyetler ×k olunca (tıklamayan oyuncu için) zaman ekseni tam olarak ×k ölçeklenir. k = 3 ile içerik ~4,3 saate uzar ama iki alım arası en uzun boşluk 7:29'dan 22:27'ye çıkar. Idle oyuncuya uygun, aktif oyuncuyu sıkar. |
+| C. MVP'ye Era 3 içeriği ekle | OD-05 B ile aynı risk. |
+
+**Öneri: A.** Playtest sonrasında oyuncular daha uzun MVP isterse, maliyet büyüme katsayıları ×1,2–1,5 ile esnetilebilir.
+
+**Sonuç: geçersiz (superseded).** Tam oyun ×1 hızda ~7,5–13 saat sürüyor. Daha kısa oyun isteyenler için ×3 ve ×10 hız var (D-025).
+
+### OD-11 Geç oyundaki "ölü" yükseltmeler
+
+Hiçbir stratejide anlık gelir getirmeyenler: Flash Expansion L1/L2 (enabler), SPI L2, Watchdog (offline).
+
+| Seçenek | Etki |
+|---|---|
+| A. Olduğu gibi bırak, UI'da "Unblocks" ve "Offline ×1.5" etiketleri | Flash ve Watchdog için doğru çözüm. |
+| **B. SPI L2'yi MVP'den çıkarıp Era 3 içeriğine taşı, Flash ve Watchdog için A** | MVP sonunda haberleşme zaten darboğaz değil (CPU bağlıyor). L2 ancak çok çekirdekli çağda anlam kazanır. |
+| C. SPI L2'yi yeniden ayarla (ör. FFT bayt çarpanı ×3) | Haberleşmeyi yapay olarak yeniden darboğaz yapar. Geç oyunda gereksiz döngü. |
+
+**Öneri: B.**
+
+**Sonuç: kısmen.** SPI L2 Era 2'de kaldı ama DMA Controller şartına bağlandı (`levelRequires`). Watchdog kartında "Offline efficiency" satırı görünür. Kurulum kapısı engellerinde kart neyin eksik olduğunu yazar.
+
+### OD-12 Yol haritası sırası: darboğaz UI'ı ne zaman?
+
+| Seçenek | Etki |
+|---|---|
+| A. Spec §30 sırası: Diagnostics ve Preview Phase 5'te | İlk playtest'ler darboğazı göremeyen oyuncuyla yapılır. Hipotez yanlış negatif verebilir. |
+| **B. Minimal Constraint Ladder, CPU zaman çubuğu ve kart Δ'ları Phase 2'de. Tam teşhis paneli ve what-if tablosu Phase 5'te.** | Hipotez (spec §29) Phase 2 sonunda placeholder grafiklerle test edilebilir. |
+
+**Öneri: B.** Ayrıntı: [ROADMAP.md](ROADMAP.md).
+
+**Sonuç: geçersiz.** Oyun tek seferde yapıldı. Constraint ladder, teşhis paneli ve what-if önizlemesinin tamamı v1.0'da var.
+
+### OD-13 Oyunun adı
+
+| Seçenek | Değerlendirme |
+|---|---|
+| **Firmware Architect** | Tanımlayıcı, akılda kalıcı. Oyuncunun rolünü söylüyor (mimar = tasarım kararları). |
+| Bare Metal / Embedded / Silicon Loop / Clock Cycle / Overclock / Bit by Bit… | "Bare Metal" ve "Overclock" güçlü ama çok kullanılan kelimeler. Arama ve marka çakışması riski yüksek. |
+
+**Öneri: Firmware Architect** (çalışma adı olarak). Yayından önce itch.io, Steam ve marka araması yapılmalı.
+
+**Sonuç: Firmware Architect.** Marka araması henüz yapılmadı.
+
+### OD-14 Platform ve dağıtım sırası
+
+**Öneri:** Web (itch.io, statik hosting) → masaüstü (Tauri ile Steam) → mobil (responsive/PWA, gerekirse Capacitor).
+MVP yalnızca web ve masaüstü tarayıcısı. Alternatif olan "önce Steam" daha fazla paketleme işi ve daha yavaş geri bildirim demek.
+
+MVP yalnızca web ve masaüstü tarayıcısı. Alternatif olan "önce Steam" daha fazla paketleme işi ve daha yavaş geri bildirim demek.
+
+**Sonuç:** Kullanıcı backend'siz statik tarayıcı oyunu istedi. Web (statik + PWA) ve tek dosyalık sürüm yapıldı (D-027, D-028). Masaüstü paketleme yapılmadı.
+
+### OD-15 Oyun dili ve yerelleştirme
+
+**Öneri:** MVP arayüzü İngilizce. Gömülü sistem terimleri zaten İngilizce ve hedef kitle global. Bütün metinler
+`strings.en.ts` tablosunda tutulur. Türkçe yerelleştirme Phase 7'de. Alternatif: baştan iki dil (+%15–20 UI işi, MVP'de gereksiz).
+
+`strings.en.ts` tablosunda tutulur. Türkçe yerelleştirme Phase 7'de. Alternatif: baştan iki dil (+%15–20 UI işi, MVP'de gereksiz).
+
+**Sonuç: kısmen.** Arayüz İngilizce. Metinler ayrı bir tabloda değil, bileşenlerde ve içerik dosyalarında duruyor. Yerelleştirme gelirse önce metinler tabloya taşınmalı.
+
+### OD-16 Büyük ve anlık kazançsız yatırımların sunumu (32-bit MCU, Interrupt, RTOS)
+
+Simülasyonda greedy oyuncunun alımlarının %38'i anlık gelir getirmiyor (headroom ve enabler).
+
+| Seçenek | Etki |
+|---|---|
+| **A. Kartta "Unlocks / Raises ceiling" bölümü: kapasite Δ'ları, açtığı yükseltmeler ve "bunu + en iyi devam hamlesini alırsan" önizlemesi** | Enabler alımın değeri görünür olur. Preview motoru zaten 2 adımlı hesabı yapabiliyor. |
+| B. Yalnızca gelir Δ'ı göster | Oyuncu "hiçbir şey olmadı" hissine kapılır (A.2 risk #3). |
+
+**Öneri: A.**
+
+**Sonuç: kısmen.** Kart; gelir, darboğaz geçişi, talep, işlem başına değer, en çok değişen iki kapasite oranı, güvenilirlik ve offline verim satırlarını gösterir. Fareyle üstüne gelince sol panelde tam what-if tablosu, kaynak çubuklarında "sonra" değerleri ve ladder'da hayalet işaretler açılır. Araştırma kartları "Unlocks …" listesini gösterir. "Bunu + en iyi devam hamlesi" iki adımlı önizlemesi yapılmadı.
+
+---
+
+## 2. Decision log (verilmiş kararlar)
+
+| ID | Karar | Alternatifler | Gerekçe | Durum |
+|---|---|---|---|---|
+| D-001 | Ekonomi **steady-state snapshot** ile çalışır: `credits += income × dt` | Tick tabanlı dinamik simülasyon | FPS'ten bağımsız ve kesin. Preview = sonuç. Offline aynı formül. Test edilebilir. | Kabul |
+| D-002 | Bütün kısıtlar **ops/s**'ye çevrilir: `X = min(D, caps…)` | Çarpımsal verim cezaları | Darboğaz tek ve okunabilir. "Boşta kapasite gelir üretmez" kuralı yapısal olarak garanti. | Kabul |
+| D-003 | Kayıp dağılımı **waterfall** ile yapılır (Constraint Ladder) | Orantılı dağıtım. Yalnızca binding gösterme. | Aynı kayıp iki kez sayılmaz. "Sonra ne çözülmeli?" sorusunu cevaplar. | Kabul |
+| D-004 | Flash yalnızca **kurulum kapısı** | Throughput cezası | Gerçekçi ("kod sığmıyor"), anlaşılır, throughput'u karıştırmaz. | Kabul |
+| D-005 | Güç ve ısı **tek bir clock governor** ile CPU'yu kısar | Ayrı cezalar. Brownout. | Fiziksel olarak doğru yön, çifte ceza yok, graceful degradation. | Kabul |
+| D-006 | Zamanlama: `U_sched = 1/(1 + k(N−1))` | Görev simülasyonu | State Machine ve RTOS'a gerçek rol verir. Spec §29 "karmaşık task scheduling simülasyonu" MVP dışı. | Kabul |
+| D-007 | Bellek: Little's law, `R` B per op/s | Kuyruk simülasyonu | Steady-state ile uyumlu. Throughput ile doğrusal. | Kabul |
+| D-008 | **Kurulum kapıları:** flash, statik SRAM ≤ %85, çevre birimi gücü ≤ beslemenin ve termal bütçenin %70'i | Gelir cezaları | Fiziksel olarak imkânsız sistemleri ve −%90 sürprizlerini engeller. Ön koşulları fiziksel nedenlerden üretir. | Kabul |
+| D-009 | **Hiçbir üretim alımı geliri %5'ten fazla düşüremez** (test edilen kural) | Kural yok | Production/infrastructure ayrımının güvenilir kalması için. Ölçülen en kötü −%2,96. | Kabul |
+| D-010 | Teknoloji yığını: **TypeScript + Vite + Preact + @preact/signals + Canvas2D + Vitest** | Phaser, PixiJS, Godot, Unity, Rust | UI ağırlıklı oyun, tek kod tabanında headless simülasyon, minimum bağımlılık ([TECHNICAL_DESIGN.md §E](TECHNICAL_DESIGN.md)) | Kabul, uygulandı. `@preact/signals` yerine 90 satırlık bir store (subscribe/notify) yetti (TECHNICAL_DESIGN §G). |
+| D-011 | Doküman dili Türkçe, teknik terimler ve oyun içi metinler İngilizce | Tamamen İngilizce | Kullanıcının çalışma dili Türkçe. Oyunun hedef kitlesi global. | Kabul |
+| D-012 | Denge, kod yazılmadan önce **headless bot simülasyonuyla** doğrulanır (`prototype/balance-model`) | Elle tablo | Spec §28.2. Pacing, deadlock ve trade-off'lar ölçülebilir hâle geldi. | Kabul |
+| D-013 | Offline: 8 saat sınırı, verim %50 → %75 (Watchdog). Uygulama açıkken tam verim. | Sınırsız offline. Tam verim. | Spec §22. Watchdog'a anlam verir. OD-02'ye bağlı. | Kabul, D-026 ve D-029 ile genişletildi |
+| D-014 | Tıklama `1 + %2 × gelir`, ≤ 15/sn, USER butonu olarak sunulur | Bkz. OD-01 | İlk dakikayı hızlandırır, sonra bonus olarak kalır. | Kabul, uygulandı |
+| D-015 | Her MCU ailesinin **kendi clock hattı** var. 8-bit Clock Speed, 32-bit MCU ile emekliye ayrılır. | Tek clock yükseltmesi | 8-bit'in 20 MHz sınırı ile 32-bit PLL'i farklı fizik. Tek hatla 32-bit geçişi ya bedava ya cezalı oluyordu. | Kabul |
+| D-016 | UART 230400 baud'da durur. Daha yüksek bant genişliği SPI ile gelir. | UART 1 Mbaud+ | SPI'ı anlamlı kılar. Gerçekçi bir gateway sınırı. | Kabul |
+| D-017 | Döngü başına enerji **clock ayarına** bağlıdır (voltaj), kısılmış clock'a değil | Etkin clock'a bağlı | Termal sınırda overclock'un bedelini öğretir. DVFS'e anlam verir. | Kabul |
+| D-018 | İşleme aşamaları talebi değil **işlem başına değeri** artırır. CPU darboğazında bile net pozitif olacak şekilde ayarlanır (+%5–10). | Talep artırma | Üretim kuralını (D-009) korur ve "değer yoğunluğu" kararını yaratır. | Kabul |
+| D-019 | MVP ekonomisinde **rastgelelik yok** | Rastgele olaylar (spec §21) | Spec §29: ileri seviye rastgele olaylar MVP dışı. Determinizm testleri. | **Superseded** (D-034) |
+| D-020 | Çağ geçişleri **ekleyicidir**: sıfırlama yok, eskiyen yükseltmeler emekliye ayrılır | Çağ başında kısmi sıfırlama | Tek sistem, sürekli evrim (spec §2). Sıfırlama prestige'e (Phase 7) ait. | Kabul |
+| D-021 | MVP içeriği 25 yükseltme, Era 1–2 tam, Era 3 girişi | Spec'in 20'lik listesi | Spec listesinin tamamı + 5 gerekçeli ek ([UPGRADE_CATALOG.md](UPGRADE_CATALOG.md)) | **Superseded** (D-024). 25 yükseltme Era 1–2'nin çekirdeği olarak kaldı. |
+| D-022 | Kaynak satırları **talep oranı** gösterir (CPU `D / Cap`, %100'ü aşabilir) | Gerçek anlık kullanım | Darboğaz zincirinde sırada ne olduğunu gösterir. Spec §16.3 örneği ("CPU Demand 112%") ile uyumlu. | Kabul |
+| D-023 | Formül tipindeki maliyetler `ceil(taban × büyüme^L − 1e-6)` | Düz `ceil` | Float artefaktını önler (`20000 × 1,6²` → 51.201 yerine 51.200). | Kabul |
+| D-024 | **Tam oyun**, MVP değil: 6 çağ, araştırma, otomasyon, olaylar, başarımlar, prestij, ansiklopedi | Spec §29 MVP'si, sonra genişleme | Kullanıcı kararı: "Ben MVP istemiyorum". İçerik: [CONTENT.md](CONTENT.md). | Kabul |
+| D-025 | **Oyun hızı ×1 / ×3 / ×10.** İlk ekranda seçilir, her an değiştirilebilir. Oyun zamanı = gerçek zaman × hız. Araştırma, olaylar ve otomasyon dahil her şey hızlanır. | Tek hız. Yalnızca gelir çarpanı. | Kullanıcı kararı. Zaman çarpanı dengeyi bozmaz: botlarda bitiş süresi hızla tam olarak bölünüyor (BALANCING §0.2). | Kabul |
+| D-026 | **Çevrimdışı ilerleme hızla ölçeklenir:** 8 saat sınırı gerçek zamana uygulanır, sonra hızla çarpılır. Offline verim %50'den başlar, Watchdog ile %75, güvenilirlik yükseltmeleri ve perk ile artar, Autonomous Optimization ile %100. Çevrimdışıyken olay olmaz, araştırma ve otomasyon sürer. Rapor bir kez alınır. | Hızdan bağımsız offline. | Kullanıcı kararı. Hız seçen oyuncunun beklentisiyle tutarlı. | Kabul |
+| D-027 | **Backend yok.** Kayıt `localStorage`'da: ana kayıt, oturum başında yenilenen yedek, bozuk kaydın incelemek için saklanan kopyası. 10 saniyede bir ve sayfa gizlenince kaydedilir. Dışa aktarma `FA1:` + base64 JSON veya dosya. | Bulut kaydı | Kullanıcı kararı (statik oyun). Depolama engelliyse oyun yine çalışır ve uyarır. | Kabul |
+| D-028 | **PWA + tek dosya.** `dist/`: manifest, ikonlar, içerik hash'li önbellekle service worker (cache-first, yeni sürümde "Update installed" bildirimi). `dist-single/index.html`: script, stil ve fontlar gömülü, `file://` ile çalışır, service worker yok. | Yalnızca PWA. Yalnızca düz statik site. | Kullanıcı seçimi bana bıraktı. PWA çevrimdışı açılış ve kurulum verir. Tek dosya ise sunucusuz paylaşım ve arşiv için. | Kabul |
+| D-029 | **Gizli sekme = yokluk.** Döngü `requestAnimationFrame` ile çalışır. Sekme gizlenince kaydedip durur, dönüşte 10 saniyeden uzun boşluk çevrimdışı ilerleme olarak uygulanır ve raporlanır. | OD-02 A: arka planda tam verim | Tarayıcı zaten arka planda rAF'ı durduruyor. Bilgisayar uykusu ve donmuş sekme aynı yoldan geçer. Arka planda CPU ve pil harcanmaz. | Kabul |
+| D-030 | **Tek sekme kilidi.** `localStorage` üzerinde kalp atışlı kilit. İkinci sekme "Open in another tab" ekranı gösterir. "Play here" kilidi devralır ve kaydı yeniden okur. Kilidi kaybeden sekme kaydetmeyi bırakır. | Kilit yok | İki sekme birbirinin ilerlemesini ezmesin. Uyanan eski bir sekme yeni ilerlemenin üstüne yazamaz. | Kabul |
+| D-031 | **Era 3–6 model genişlemeleri:** çok çekirdek ve düğüm için paralel verim `1/(1 + sync·(P−1))`; düğümler tek uplink'i paylaşır ve düğüm başına koordinasyon trafiği ekler; yeni kaynaklar bellek bant genişliği (`membw`) ve hızlandırıcılar (`accel`, DSP/NPU); güvenilirlik: deadline miss ∝ fazla görev × CPU baskısı², fault ∝ √düğüm. | Her çağ için ayrı model | Tek formül ailesi, tek darboğaz dili. Yeni stat'lar nötr değerdeyken sonuç Phase 0 ile birebir aynı (golden test). | Kabul |
+| D-032 | **Araştırma:** başta kredi, sonra oyun zamanı. Era 2'de RTOS ile başlar, Era 1'de araştırma yok. 1 slot, R&D Lab ile 2 slot ve hız. Bitince adındaki yükseltmeleri açar. | Araştırma puanı gibi ayrı bir para birimi | Tek para birimi ekonomiyi okunur tutar. Süre, büyük teknolojilere "geliştirme" hissi verir. | Kabul |
+| D-033 | **Otomasyon satın alınır:** Bottleneck Analyzer (Era 2, öneri ve geri ödeme süreleri), R&D Lab, Workload ve Infrastructure auto-buyer'ları, Automatic Fault Recovery, Research Automation, Autonomous Optimization. Oyuncu anahtarlar ve harcama limitiyle (kredinin yüzdesi) kontrol eder. Otomasyon yalnızca geliri artıran seçenekleri alır, altyapıyı yalnızca bağlayıcı kaynağın kapasitesini artırıyorsa. | Baştan otomasyon. Hiç otomasyon. | Spec §20: otomasyon kazanılır ve oyuncu kontrolünde kalır. Kötü alım yapmayan otomasyon idle oyunu bozmaz. | Kabul |
+| D-034 | **Sistem olayları** (D-019'un yerine): tohumlu deterministik RNG, 30 oyun saniyesinde bir zar, en fazla 2 aktif olay. Yalnızca tasarım mümkün kıldığında çıkar (ör. Buffer Overflow yalnızca RAM darboğazında). Geçicidir, elle çözülür, adı verilen yükseltmeyle önlenir, çevrimdışı olmaz. | Rastgele cezalar. Olay yok. | Spec §21 ve §25: olaylar ders verir, cezalandırmaz. Denge aracı olaysız, yok sayılan ve çözülen modları ölçer (etki < %2 süre). | Kabul |
+| D-035 | **Prestij: Next Silicon Generation.** Era 4'ten itibaren. `AP = floor((nesil kredisi / 10¹¹)^0,25)`. 9 kalıcı perk. Kart, kredi ve araştırma sıfırlanır; başarımlar, ayarlar ve perk'ler kalır. Prestijden önce yedek kaydı yazılır. | Çağ başına sıfırlama | Tek sistem fikri bir nesil boyunca korunur. Sıfırlama oyuncunun seçimi. | Kabul |
+| D-036 | **Başarımlar ekonomiye dokunmaz**, lehim maskesi renklerini açar | Gelir bonusu | Denge bozulmaz. Görsel ödül kartın kendisinde. | Kabul |
+| D-037 | **Kart 320×180 iç çözünürlükte** çizilir ve tamsayı katıyla büyütülür. Yerleşim saf fonksiyondur ve testlidir (parçalar çakışmaz, tuvalden taşmaz). Aşamalar: breadboard → PCB → rack → SoC → ASIC. | Serbest ölçek, sprite atlası | Keskin pikseller. Asset dosyası yok, her şey koddan çizilir. Çağ geçişi tek bakışta görünür. | Kabul |
+| D-038 | **Ses dosyası yok:** efektler ve müzik WebAudio ile üretilir. Müzik varsayılan kapalı. Ses ilk kullanıcı etkileşiminden sonra başlar. | Ses dosyaları | Boyut sıfır, çevrimdışı ve tek dosya sürümüyle uyumlu. | Kabul |
+| D-039 | **Fontlar paketle gelir** (IBM Plex Sans/Mono, @fontsource, yalnızca latin alt kümesi, yalnızca woff2 önbelleğe alınır) | Google Fonts | Dış istek yok: gizlilik, çevrimdışı açılış, tek dosya sürümü. | Kabul |
+| D-040 | **Kayıp raporu toplam kaybı gösterir.** Banner ve teşhis paneli `potansiyel − gelir` değerini ve kapasiteyi aşan diğer kaynakları yazar. Waterfall dağılımı ladder'da kalır. | Yalnızca bağlayıcı kaynağın waterfall payı | Birden çok kaynak aynı anda aşıldığında bağlayıcı kaynağın payı küçük kalıyordu ("<%1 kayıp") ve oyuncuyu yanıltıyordu. | Kabul |
+| D-041 | **Yayın: GitHub Pages, GitHub Actions ile.** Public depo `burak-kayaa/firmware-architect`. `main`'e her push'ta `.github/workflows/pages.yml` testleri çalıştırır, `dist/`'i derler ve Pages'e yükler. | `dist/`'i elle yüklemek, `gh-pages` dalı | Kullanıcı Pages'te yayın istedi. Pages ücretsiz planda public depo ister, kullanıcının diğer projeleri de public. Derleme çıktısı depoya girmez, her yayından önce testler çalışır. | Kabul |

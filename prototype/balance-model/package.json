@@ -1,0 +1,14 @@
+{
+  "name": "firmware-architect-balance-model",
+  "private": true,
+  "type": "module",
+  "description": "Design-phase reference model and headless economy simulator. Not game code.",
+  "scripts": {
+    "sim": "node sim.ts",
+    "pacing": "node sim.ts pacing",
+    "checks": "node sim.ts checks"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -1,0 +1,76 @@
+# Firmware Architect: Progress
+
+> Son güncelleme: 2026-12-07
+
+## Mevcut durum
+
+**v1.0: oyunun tamamı oynanabilir durumda.** Kullanıcı MVP yerine doğrudan tam oyunu istedi ("Ben MVP istemiyorum"),
+hız modları (×1/×3/×10), hızla ölçeklenen çevrimdışı ilerleme, backend'siz statik tarayıcı oyunu ve baştan sona
+kesintisiz geliştirme talep etti. PWA kararı bana bırakıldı: PWA ve ek olarak tek dosyalık sürüm yapıldı.
+
+Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kayaa/firmware-architect). Yayın: [https://burak-kayaa.github.io/firmware-architect/](https://burak-kayaa.github.io/firmware-architect/)
+(GitHub Pages, `main`'e her push'ta `.github/workflows/pages.yml` ile testler + build + deploy).
+
+## Yapılanlar
+
+| Alan | İçerik | Konum |
+|---|---|---|
+| Simülasyon | Phase 0 modelinin 6 çağa genellenmesi: çok çekirdek ve çok düğüm, bellek bant genişliği, DSP/NPU, güvenilirlik (deadline miss, fault), olay modifier'ları | `src/core/sim/model.ts` |
+| İçerik | 87 yükseltme (225 seviye), 40 araştırma, 9 olay, 33 başarım, 9 perk, 47 ansiklopedi girdisi | `src/core/content/`, [CONTENT.md](CONTENT.md) |
+| Oyun mantığı | Satın alma ve kurulum kapıları, what-if preview, araştırma, otomasyon, olaylar, başarımlar, prestij, kesin zaman entegrasyonu, çevrimdışı ilerleme, hız | `src/core/game/` |
+| Kayıt | localStorage, yedek ve bozuk kayıt kopyası, doğrulama ve onarım, migration altyapısı, `FA1:` dışa/içe aktarma, tek sekme kilidi | `src/core/game/save.ts`, `src/app/storage.ts` |
+| Arayüz | Üst bar, constraint ladder, kaynaklar, CPU zaman çubuğu, teşhis paneli, what-if, mağaza (öneri şeridi, filtreler), araştırma, otomasyon, olaylar, log, başlangıç ekranı, çevrimdışı raporu, ayarlar, başarımlar, ansiklopedi, nesil/prestij, dışa aktarma, sıfırlama | `src/ui/` |
+| Kart (board) | 320×180 pixel art: breadboard → PCB → rack → SoC → ASIC, veri paketleri, darboğaz vurgusu, ısı, fan, LED'ler, RTOS görev izi, çağ geçişi, pop-in animasyonları, 7 lehim maskesi rengi | `src/render/` |
+| Ses | WebAudio ile üretilen efektler ve çağa göre ton değiştiren isteğe bağlı müzik | `src/audio/audio.ts` |
+| Yayın | PWA (manifest, ikonlar, service worker), tek dosyalık build, ikon üreticisi | `vite.config.ts`, `public/`, `tools/gen-icons.ts` |
+| Araçlar | Bot tabanlı denge simülatörü, Chromium smoke testi, içerik dokümanı üreticisi | `tools/` |
+| Duyarlı tasarım | ≥ 1280 px üç sütun, 1001–1279 px kart + yan panel, ≤ 1000 px sekmeler | `src/ui/styles.css` |
+
+## Doğrulananlar (2026-12-07, Node 26, Chromium)
+
+- **Tip kontrolü:** `npm run typecheck` temiz (strict, `erasableSyntaxOnly`).
+- **Birim testleri:** `npm test` → 7 dosya, 91 test geçti. Spec §31'deki listenin tamamı karşılanıyor: pasif gelir,
+  FPS bağımsızlığı, satın alma kuralları, maliyet büyümesi, üst sınırlar, ön koşullar, CPU/RAM darboğazları, sensör
+  workload'u, DMA, boşta kapasitenin gelir üretmemesi, çoklu darboğaz, termal kısma, preview'in durumu değiştirmemesi ve
+  gerçek alımla aynı sonucu vermesi, kayıt/yükleme, eski kayıtlar, bozuk kayıtlar, çevrimdışı gelir (bir kez alınabilir,
+  8 saat sınırı, geri giden saat), büyük sayılar, ekonomik kilitlenme. Ayrıca golden test (Era 1–2 sonuçları Phase 0
+  referans modeliyle birebir aynı), içerik bütünlüğü ve kart yerleşimi (çakışma yok, her şey tuvalde).
+- **Denge kontrolleri:** `npm run balance -- checks` → 16/16 geçti (ilk alım 10 sn, ilk darboğaz 1:35, Era 2 25:31,
+  Era 4 2:53, bitiş 7:41, 6 stratejide en uzun bekleme < 20 dk, 4 rastgele botta kilitlenme yok). Ayrıntı: [BALANCING.md](BALANCING.md).
+- **Uçtan uca:** `npm run e2e` → 14/14 kontrol geçti: başlangıç ekranı, ×10 ile başlama, elle işlem, ilk yükseltme,
+  kartın çizilmesi, yeniden yüklemede ilerlemenin korunması, 2 saatlik yokluğun ×10 ile 20 saatlik rapor olarak gelmesi,
+  hız değişimi, ayarlardan dışa aktarma, ağ kapalıyken service worker ile açılış, dar ekranda yatay kaydırma olmaması,
+  tek dosyalık sürümün `file://` ile hiçbir ek istek yapmadan çalışması, konsolda hata olmaması.
+- **Görsel inceleme:** Her çağ (bot kayıtlarıyla) 1440×900, 1200×800 ve 390×844'te, bütün modallar, çevrimdışı raporu ve
+  başlangıç ekranı ekran görüntüleriyle kontrol edildi. Bulunan sorunlar düzeltildi (taşmalar, okunamayan metinler,
+  yanıltıcı "<%1 kayıp" mesajı, Escape tuşunun yarışı).
+
+## Doğrulanmayanlar (dürüst durum)
+
+- **Oyuncu testi yok.** Eğlence, anlaşılırlık ve gömülü sistem uzmanlarının görüşü ölçülmedi. Pacing sayıları botlardan geliyor.
+- **Yalnızca Chromium'da test edildi.** Firefox ve Safari (özellikle iOS Safari'de PWA ve ses) denenmedi.
+- **Ses kulakla dinlenmedi.** WebAudio kodu hata vermeden çalışıyor, ama efektlerin ve müziğin kulağa nasıl geldiği kontrol edilmedi.
+- **Gerçek cihazda PWA kurulumu** (telefon, masaüstü) ve düşük güçlü cihazlarda performans denenmedi.
+- **Ekran okuyucu** ile test yapılmadı. ARIA rolleri, odak yönetimi ve klavye kullanımı kodda var.
+- **Saatlerce süren oturumlar:** bellek sızıntısı için uzun süreli tarayıcı testi yapılmadı (simülasyon tarafı botlarla 18 saat koşuldu).
+
+## Bilinen sınırlamalar
+
+- Oyun metinleri bileşenlerin ve içerik dosyalarının içinde. Yerelleştirme için ayrı bir metin tablosu yok (OD-15).
+- Kaldırılan içerik için iade mekanizması yazılmadı. Kayıt yükleyici bilinmeyen içeriği düşürüyor. İlk içerik kaldırmada eklenmeli (OD-08).
+- Tek dosyalık sürümde service worker ve "uygulama olarak yükle" yok (tasarım gereği).
+- Prestij sonrası nesiller botlarla dengelenmedi. Perk etkileri testli, ama 2. ve sonraki nesillerin süresi ölçülmedi.
+
+## Sıradaki adımlar
+
+1. Firefox ve Safari'de deneme, telefonda PWA kurulumu (canlı adresten).
+2. Oyuncu testi: ilk 30 dakika anlaşılıyor mu, darboğaz teşhisi işe yarıyor mu, hangi hız seçiliyor.
+3. Prestij döngüsünün botlarla dengelenmesi.
+
+## Oturum günlüğü
+
+| Tarih | Yapılan |
+|---|---|
+| 2026-12-07 | Phase 0: brief analizi, denge modeli ve bot simülatörü, A–I dokümanları. |
+| 2026-12-07 | Kullanıcı tam oyunu, hız modlarını ve statik/PWA dağıtımı onayladı. Simülasyon 6 çağa genellendi, içerik yazıldı, oyun mantığı, denge aracı, arayüz, pixel-art kart, ses, PWA ve tek dosya build, e2e testi ve dokümanlar tamamlandı. |
+| 2026-12-07 | İlk commit, GitHub'a push ve GitHub Pages yayını (Actions workflow'u). |

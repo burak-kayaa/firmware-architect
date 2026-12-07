@@ -1,0 +1,93 @@
+// App store: the mutable GameState plus UI state, with a tiny subscribe/notify mechanism.
+// The game loop mutates the state every frame and notifies the UI a few times per second;
+// user actions notify immediately. The board canvas reads the state directly every frame.
+
+import { createContext } from 'preact';
+import { useContext, useEffect, useState } from 'preact/hooks';
+import type { Category } from '../core/sim/model.ts';
+import type { GameState } from '../core/game/state.ts';
+import type { Actions } from './actions.ts';
+import type { AudioEngine } from '../audio/audio.ts';
+import type { GameLoop } from './loop.ts';
+import type { Feedback } from './feedback.ts';
+
+export type Modal =
+  | { kind: 'settings' }
+  | { kind: 'achievements' }
+  | { kind: 'encyclopedia'; entry?: string }
+  | { kind: 'generation' }
+  | { kind: 'confirm-install'; id: string }
+  | { kind: 'confirm-prestige' }
+  | { kind: 'confirm-reset' }
+  | { kind: 'transfer' };
+
+export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 'unlock' | 'info' | 'warning' | 'event'; title: string; text?: string; until: number }
+
+export interface UiState {
+  storeTab: 'upgrades' | 'research' | 'automation';
+  storeKind: 'production' | 'infrastructure';
+  category: Category | 'all';
+  mobileTab: 'system' | 'board' | 'store';
+  modal: Modal | null;
+  toasts: Toast[];
+  hover: string | null;            // upgrade whose what-if preview is shown on the system panel
+  diagnoseOpen: boolean;
+  lockedOut: boolean;              // another tab took over the save
+  storageOk: boolean;
+  notice: string | null;           // one-off load notice (recovered save, repaired fields...)
+  fatal: string | null;            // the save cannot be used by this version: play is blocked, nothing is written
+}
+
+export function defaultUi(): UiState {
+  return {
+    storeTab: 'upgrades', storeKind: 'production', category: 'all', mobileTab: 'board', modal: null, toasts: [],
+    hover: null, diagnoseOpen: false, lockedOut: false, storageOk: true, notice: null, fatal: null,
+  };
+}
+
+export class GameStore {
+  state: GameState;
+  ui: UiState = defaultUi();
+  // wired up in main.tsx
+  actions!: Actions;
+  audio!: AudioEngine;
+  loop!: GameLoop;
+  feedback!: Feedback;
+  private subs = new Set<() => void>();
+  private toastSeq = 0;
+
+  constructor(state: GameState) { this.state = state; }
+
+  subscribe(fn: () => void): () => void {
+    this.subs.add(fn);
+    return () => { this.subs.delete(fn); };
+  }
+
+  notify(): void { for (const f of [...this.subs]) f(); }
+
+  setUi(patch: Partial<UiState>): void {
+    this.ui = { ...this.ui, ...patch };
+    this.notify();
+  }
+
+  toast(t: Omit<Toast, 'id' | 'until'>, ms = 4500): void {
+    const now = performance.now();
+    const toasts = [...this.ui.toasts.filter((x) => x.until > now), { ...t, id: ++this.toastSeq, until: now + ms }].slice(-4);
+    this.setUi({ toasts });
+  }
+}
+
+export const StoreContext = createContext<GameStore>(null as unknown as GameStore);
+
+/** Re-render on every store notification; returns the store. */
+export function useStore(): GameStore {
+  const store = useContext(StoreContext);
+  const [, setN] = useState(0);
+  useEffect(() => store.subscribe(() => setN((n) => (n + 1) | 0)), [store]);
+  return store;
+}
+
+/** Read the store without subscribing (children re-render with the root, which subscribes). */
+export function useGame(): GameStore {
+  return useContext(StoreContext);
+}
