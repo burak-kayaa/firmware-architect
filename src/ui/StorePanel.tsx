@@ -1,7 +1,7 @@
 // Right column: upgrades (with what-if), research and automation.
 
 import { Fragment } from 'preact';
-import { RESOURCES, maxLevelOf, type Category, type Resource } from '../core/sim/model.ts';
+import { RESOURCES, maxLevelOf, type Category, type Resource, type UpgradeDef } from '../core/sim/model.ts';
 import {
   canStartResearch, isDiscovered, researchAvailable, researchDone, researchSlots, researchSpeed, researchVisible,
   snapshotOf, statsOf, storeCandidates, upgradeVisible, type Candidate,
@@ -54,20 +54,25 @@ function Upgrades() {
   const all = storeCandidates(s);
   const rec = recommendation(s, all);
   const kind = store.ui.storeKind;
-  const inKind = (c: Candidate) => (kind === 'production' ? c.def.kind === 'production' : c.def.kind !== 'production');
+  const inKind = (d: UpgradeDef) => (kind === 'production' ? d.kind === 'production' : d.kind !== 'production');
   const prodCount = all.filter((c) => c.def.kind === 'production').length;
   const infraCount = all.length - prodCount;
-  const cats = [...new Set(all.filter((c) => c.def.kind !== 'production').map((c) => c.def.category))];
+  // Every visible upgrade in catalogue order: buyable ones as candidates, fully installed ones stay in place.
+  const candById = new Map(all.map((c) => [c.def.id, c]));
+  const rows: Row[] = CATALOGUE.filter((d) => upgradeVisible(s, d))
+    .map((d) => ({ def: d, c: candById.get(d.id) ?? null }))
+    .filter((r) => r.c !== null || (s.levels[r.def.id] ?? 0) > 0);
+  const cats = [...new Set(rows.filter((r) => r.def.kind !== 'production').map((r) => r.def.category))];
   const cat = store.ui.category;
   const fixes = all.filter((c) => fixesBottleneck(snap, c) && (c.error === null || c.error === 'funds'))
     .sort((a, b) => a.cost / a.delta - b.cost / b.delta).slice(0, 3);
   const fixIds = new Set(fixes.map((c) => c.def.id));
   // Catalogue order, never re-sorted: a card keeps its place when it is bought or becomes affordable.
   // Bottleneck fixers are marked in place with a badge instead of being pulled into a separate lane.
-  const list = all
-    .filter(inKind)
-    .filter((c) => kind === 'production' || cat === 'all' || c.def.category === cat);
-  const installed = CATALOGUE.filter((d) => (s.levels[d.id] ?? 0) > 0 && (s.levels[d.id] ?? 0) >= maxLevelOf(d, statsOf(s)) && upgradeVisible(s, d));
+  const list = rows
+    .filter((r) => inKind(r.def))
+    .filter((r) => kind === 'production' || cat === 'all' || r.def.category === cat);
+  const buyable = list.some((r) => r.c !== null);
 
   return (
     <>
@@ -84,22 +89,40 @@ function Upgrades() {
         </div>
       )}
       <div class="cards">
-        {list.map((c) => <UpgradeCard key={c.def.id} c={c} fix={fixIds.has(c.def.id) ? snap.binding : null} recommended={rec === c.def.id} />)}
-        {list.length === 0 && (
-          <p class="empty">
-            {kind === 'production'
-              ? t.store.emptyProduction
-              : t.store.emptyInfra}
-          </p>
-        )}
+        {list.map(({ def, c }) => c
+          ? <UpgradeCard key={def.id} c={c} fix={fixIds.has(def.id) ? snap.binding : null} recommended={rec === def.id} />
+          : <InstalledCard key={def.id} def={def} />)}
+        {/* after the cards, so its appearing or going away never moves them */}
+        {kind === 'production' && !buyable && <p class="empty">{t.store.emptyProduction}</p>}
+        {kind !== 'production' && list.length === 0 && <p class="empty">{t.store.emptyInfra}</p>}
       </div>
-      {installed.length > 0 && (
-        <details class="installed">
-          <summary>{t.store.fullyInstalled(installed.length)}</summary>
-          <ul>{installed.map((d) => <li key={d.id}>{d.name}{d.levelNames ? `: ${d.levelNames[(s.levels[d.id] ?? 1) - 1]}` : ''}</li>)}</ul>
-        </details>
-      )}
     </>
+  );
+}
+
+interface Row { def: UpgradeDef; c: Candidate | null }
+
+/** A fully installed upgrade: it keeps its place in the list and shows the level it reached. */
+function InstalledCard({ def }: { def: UpgradeDef }) {
+  const store = useGame();
+  const s = store.state;
+  const level = s.levels[def.id] ?? 0;
+  const max = maxLevelOf(def, statsOf(s));
+  const levelText = def.levelNames ? def.levelNames[level - 1] : max > 1 ? t.store.level(level, max) : '';
+  const entry = entryForUpgrade(def.id);
+  return (
+    <article class="card is-installed" style={{ '--cat': CATEGORY_COLOR[def.category] }} aria-label={def.name}>
+      <div class="card-head">
+        <Icon name={CATEGORY_ICON[def.category]} class="muted" />
+        <span class="card-name">{def.name}</span>
+        <span class="card-level">{levelText}</span>
+      </div>
+      <p class="card-desc">{def.desc}</p>
+      <div class="card-foot">
+        <span class="installed-tag"><Icon name="ok" /> {t.store.installedTag}</span>
+        {entry && <button class="btn btn-quiet btn-small" style="margin-left:auto" onClick={() => store.setUi({ modal: { kind: 'encyclopedia', entry: entry.id } })} title={t.store.about(entry.title)}>{t.store.learn}</button>}
+      </div>
+    </article>
   );
 }
 
@@ -205,10 +228,11 @@ function Research() {
   const snap = snapshotOf(s);
   const speed = researchSpeed(s) * s.settings.speed;
   const slots = researchSlots(s);
-  // Definition order, never re-sorted: a project keeps its place when it unlocks, starts or becomes affordable.
+  // Definition order, never re-sorted: a project keeps its place when it unlocks, starts, becomes affordable
+  // or completes (completed projects stay in place, marked as such).
   const activeOf = (id: string) => s.research.active.find((a) => a.id === id);
-  const list = RESEARCH.filter((r) => activeOf(r.id) || (researchVisible(s, r) && !researchDone(s, r.id)));
-  const done = s.research.done.map((id) => RESEARCH_BY_ID[id]).filter(Boolean);
+  const list = RESEARCH.filter((r) => activeOf(r.id) || researchDone(s, r.id) || researchVisible(s, r));
+  const done = s.research.done.filter((id) => RESEARCH_BY_ID[id]);
   return (
     <>
       <div class="rs-head">
@@ -219,6 +243,7 @@ function Research() {
       <div class="cards">
         {list.map((r) => {
           const a = activeOf(r.id);
+          if (!a && researchDone(s, r.id)) return <DoneResearchCard key={r.id} r={r} />;
           if (!a) return <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} locked={!researchAvailable(s, r)} />;
           return (
             <article class="card rs-card" key={r.id}>
@@ -231,13 +256,20 @@ function Research() {
         })}
         {list.length === 0 && <p class="empty">{t.store.researchEmpty}</p>}
       </div>
-      {done.length > 0 && (
-        <details class="installed">
-          <summary>{t.store.completedList(done.length)}</summary>
-          <ul>{done.map((r) => <li key={r.id}>{r.name}</li>)}</ul>
-        </details>
-      )}
     </>
+  );
+}
+
+/** A completed project: it keeps its place in the list and shows what it unlocked. */
+function DoneResearchCard({ r }: { r: ResearchDef }) {
+  const unlocks = CATALOGUE.filter((d) => d.research === r.id).map((d) => d.name);
+  return (
+    <article class="card rs-card is-installed" aria-label={r.name}>
+      <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
+      <p class="card-desc">{r.desc}</p>
+      {unlocks.length > 0 && <p class="unlocks">{t.store.unlocked} <b>{unlocks.join(', ')}</b></p>}
+      <div class="card-foot"><span class="installed-tag"><Icon name="ok" /> {t.store.doneTag}</span></div>
+    </article>
   );
 }
 

@@ -193,7 +193,7 @@ Gelir düşüren kart (simülasyondaki S8 anı):
 ### G.3.3 Sıralama ve filtreleme
 
 Varsayılan: **Production | Infrastructure** sekmeleri, Infrastructure içinde kategori filtreleri. Kartlar **katalog
-sırasında sabit** durur, satın alınca veya alınabilir olunca yer değiştirmez (D-044). Aktif darboğazı çözen en iyi
+sırasında sabit** durur, satın alınca veya alınabilir olunca yer değiştirmez; tamamen kurulan kart yerinde "✓ Kurulu" olarak kalır (D-044). Aktif darboğazı çözen en iyi
 üç kart yerinde "⚡ Darboğazı çözer: X" rozetiyle işaretlenir; ayrı bir şerit yoktur.
 
 ---

@@ -287,6 +287,9 @@ button:disabled { cursor: default; }
 .card:hover, .card:focus-within, .card.is-hover { border-color: #4b5160; border-left-color: var(--cat, var(--edge)); background: #262a31; }
 .card.is-locked { background: #1f2227; }
 .card.is-locked .card-name { color: var(--text-2); }
+.card.is-installed { background: #1f2227; }
+.card.is-installed .card-desc { margin-bottom: 4px; }
+.installed-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ok); }
 .card-head { display: flex; align-items: baseline; gap: 8px; }
 .card-name { font-weight: 600; font-size: 14px; }
 .card-level { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -309,9 +312,6 @@ button:disabled { cursor: default; }
 .cost.short { color: var(--muted); }
 .cost-meta { font-size: 11px; color: var(--muted); line-height: 1.25; }
 .card-foot .btn { margin-left: auto; }
-.installed { padding: 0 12px 12px; font-size: 12px; color: var(--muted); }
-.installed summary { cursor: pointer; color: var(--text-2); padding: 4px 0; }
-.installed ul { margin: 4px 0 0; padding-left: 16px; }
 .empty { padding: 16px 12px; color: var(--text-2); font-size: 13px; }
 
 /* research */
