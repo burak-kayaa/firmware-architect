@@ -242,12 +242,21 @@ function Research() {
           const a = activeOf(r.id);
           if (!a && researchDone(s, r.id)) return <DoneResearchCard key={r.id} r={r} />;
           if (!a) return <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} locked={!researchAvailable(s, r)} />;
+          const pct = Math.min(100, (a.progress / r.duration) * 100);
           return (
             <article class="card rs-card" key={r.id}>
               <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
               <p class="card-desc">{r.desc}</p>
-              <span class="bar progress"><span class="bar-fill" style={{ width: `${(a.progress / r.duration) * 100}%` }} /></span>
-              <p class="cost-meta" style="margin-top:6px">{t.store.left(fmtDuration((r.duration - a.progress) / speed))}</p>
+              <div
+                class="bar progress" role="progressbar" aria-label={r.name}
+                aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(pct)}
+              >
+                <span class="bar-fill" style={{ width: `${pct}%` }} />
+              </div>
+              <p class="rs-progress-meta cost-meta">
+                <span>{t.store.left(fmtDuration((r.duration - a.progress) / speed))}</span>
+                <span class="num">{fmtPct(pct / 100)}</span>
+              </p>
             </article>
           );
         })}

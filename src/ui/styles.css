@@ -316,7 +316,8 @@ button:disabled { cursor: default; }
 .rs-head { display: flex; gap: 16px; padding: 10px 12px 0; font-size: 12px; color: var(--text-2); }
 .rs-card { --cat: var(--info); }
 .rs-branch { font-size: 11px; color: var(--muted); margin-left: auto; }
-.progress { height: 6px; }
+.progress { height: 6px; margin-top: 2px; }
+.rs-progress-meta { display: flex; justify-content: space-between; margin-top: 6px; }
 .progress .bar-fill { background: var(--info); }
 .unlocks { font-size: 12px; color: var(--text-2); margin: 0 0 6px; }
 .unlocks b { font-weight: 500; color: var(--text); }
