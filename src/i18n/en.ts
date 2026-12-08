@@ -119,7 +119,7 @@ export const en = {
     readyIn: (t: string) => `, ready in ${t}`,
     about: (title: string) => `About ${title}`,
     learn: 'Learn',
-    install: 'Install',
+    installFor: (name: string, cost: string) => `Install ${name} for ${cost}`,
     fx: {
       income: 'Income', bottleneck: 'Bottleneck', none: 'None', demand: 'Demand', value: 'Value per op',
       capacity: (r: string) => `${r} capacity`, reliability: 'Reliability', offline: 'Offline efficiency',
@@ -135,7 +135,7 @@ export const en = {
     requires: (items: string[]) => `Requires ${list(items)}.`,
     takes: (t: string) => `takes ${t}`,
     slotsBusy: ', all slots busy',
-    startResearch: 'Start research',
+    startResearchFor: (name: string, cost: string) => `Start research ${name} for ${cost}`,
     autoRows: {
       advisor: ['Bottleneck Analyzer', 'Marks the upgrade with the fastest payback as Recommended and adds payback times to the diagnostics.'],
       prod: ['Workload auto-buyer', 'Installs workload upgrades that raise income, best payback first.'],

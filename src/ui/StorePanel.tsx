@@ -171,13 +171,9 @@ function UpgradeCard({ c, fix = null, recommended = false }: { c: Candidate; fix
       {def.tradeoff && !locked && <p class="tradeoff"><Icon name="alert" /> <span>{def.tradeoff}</span></p>}
       {(locked || gated) && c.error && <p class="blocker"><Icon name={locked ? 'lock' : 'alert'} /> <span>{purchaseErrorText(s, def.id, c.error)}</span></p>}
       <div class="card-foot">
-        <span>
-          <span class={`cost num ${c.error === 'funds' ? 'short' : ''}`}>{n(s, c.cost)}</span>
-          <span class="cost-meta">
-            <br />
-            {c.delta > 0 ? t.store.paysBack(payback(s, c.cost, c.delta)) : c.delta < 0 ? t.store.incomeDown : t.store.noChange}
-            {wait ? t.store.readyIn(wait) : ''}
-          </span>
+        <span class="cost-meta">
+          {c.delta > 0 ? t.store.paysBack(payback(s, c.cost, c.delta)) : c.delta < 0 ? t.store.incomeDown : t.store.noChange}
+          {wait ? t.store.readyIn(wait) : ''}
         </span>
         {entry && <button class="btn btn-quiet btn-small" onClick={() => store.setUi({ modal: { kind: 'encyclopedia', entry: entry.id } })} title={t.store.about(entry.title)}>{t.store.learn}</button>}
         <button
@@ -185,8 +181,9 @@ function UpgradeCard({ c, fix = null, recommended = false }: { c: Candidate; fix
           disabled={c.error !== null}
           onClick={() => store.actions.install(def.id)}
           onKeyDown={(e) => { if (e.key === 'Enter') e.stopPropagation(); }}
+          aria-label={t.store.installFor(def.name, n(s, c.cost))}
         >
-          {t.store.install}
+          <span class="num">{n(s, c.cost)}</span>
         </button>
       </div>
     </article>
@@ -290,11 +287,15 @@ function ResearchCard({ r, income, speed, locked = false }: { r: ResearchDef; in
       {unlocks.length > 0 && <p class="unlocks">{t.store.unlocks} <b>{unlocks.join(', ')}</b></p>}
       {locked && missing.length > 0 && <p class="blocker"><Icon name="lock" /> <span>{t.store.requires(missing)}</span></p>}
       <div class="card-foot">
-        <span>
-          <span class={`cost num ${err === 'funds' ? 'short' : ''}`}>{n(s, r.cost)}</span>
-          <span class="cost-meta"><br />{t.store.takes(fmtDuration(r.duration / speed))}{err === 'funds' && wait ? t.store.readyIn(wait) : ''}{err === 'slots' ? t.store.slotsBusy : ''}</span>
-        </span>
-        <button class={`btn ${err === null ? 'btn-primary' : ''}`} disabled={err !== null} onClick={() => store.actions.research(r.id)}>{t.store.startResearch}</button>
+        <span class="cost-meta">{t.store.takes(fmtDuration(r.duration / speed))}{err === 'funds' && wait ? t.store.readyIn(wait) : ''}{err === 'slots' ? t.store.slotsBusy : ''}</span>
+        <button
+          class={`btn ${err === null ? 'btn-primary' : ''}`}
+          disabled={err !== null}
+          onClick={() => store.actions.research(r.id)}
+          aria-label={t.store.startResearchFor(r.name, n(s, r.cost))}
+        >
+          <span class="num">{n(s, r.cost)}</span>
+        </button>
       </div>
     </article>
   );

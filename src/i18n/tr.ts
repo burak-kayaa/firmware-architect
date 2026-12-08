@@ -120,7 +120,7 @@ export const tr: Dict = {
     readyIn: (t: string) => `, hazır olmasına ${t}`,
     about: (title: string) => `Hakkında: ${title}`,
     learn: 'Öğren',
-    install: 'Kur',
+    installFor: (name: string, cost: string) => `${name} kur: ${cost}`,
     fx: {
       income: 'Gelir', bottleneck: 'Darboğaz', none: 'Yok', demand: 'Talep', value: 'İşlem başı değer',
       capacity: (r: string) => `${r} kapasitesi`, reliability: 'Güvenilirlik', offline: 'Çevrimdışı verim',
@@ -136,7 +136,7 @@ export const tr: Dict = {
     requires: (items: string[]) => `Gerekli: ${list(items)}.`,
     takes: (t: string) => `süre ${t}`,
     slotsBusy: ', tüm yuvalar dolu',
-    startResearch: 'Araştırmayı başlat',
+    startResearchFor: (name: string, cost: string) => `${name} araştırmasını başlat: ${cost}`,
     autoRows: {
       advisor: ['Darboğaz Analizörü', 'En hızlı amorti olan yükseltmeyi Önerilen olarak işaretler ve tanılamaya amorti sürelerini ekler.'],
       prod: ['İş yükü otomatik alıcısı', 'Geliri artıran iş yükü yükseltmelerini, en iyi amortiden başlayarak kurar.'],
