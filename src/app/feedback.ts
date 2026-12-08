@@ -4,6 +4,11 @@
 import type { GameState, LogEntry } from '../core/game/state.ts';
 import { snapshotOf } from '../core/game/engine.ts';
 import type { GameStore } from './store.ts';
+import { ACHIEVEMENT_BY_ID } from '../core/content/achievements.ts';
+import { RESEARCH_BY_ID } from '../core/content/research.ts';
+import { EVENT_BY_ID } from '../core/content/events.ts';
+import { t } from '../i18n/index.ts';
+import { logText, researchUnlocks } from '../i18n/log.ts';
 
 export class Feedback {
   private seen = 0;
@@ -34,29 +39,44 @@ export class Feedback {
   private entry(l: LogEntry): void {
     const { store } = this;
     const audio = store.audio;
+    const m = l.m;
+    const text = logText(l);
     switch (l.kind) {
       case 'era': {
-        const [title, ...rest] = l.text.split(': ');
-        const complete = l.text.startsWith('Custom silicon');
-        store.toast({ kind: 'era', title: complete ? 'System complete' : title, text: complete ? l.text : rest.join(': ') || undefined }, 7000);
+        if (m?.k === 'complete') store.toast({ kind: 'era', title: t.toast.systemComplete, text }, 7000);
+        else if (m?.k === 'era') store.toast({ kind: 'era', title: t.top.era(m.era), text: t.eras[m.era] }, 7000);
+        else {
+          const [title, ...rest] = text.split(': ');
+          store.toast({ kind: 'era', title, text: rest.join(': ') || undefined }, 7000);
+        }
         audio.play('era');
         break;
       }
       case 'achievement':
-        store.toast({ kind: 'achievement', title: 'Achievement unlocked', text: l.text.replace(/^Achievement: /, '') });
+        store.toast({ kind: 'achievement', title: t.toast.achievement, text: m?.k === 'achievement' ? ACHIEVEMENT_BY_ID[m.id]?.name ?? text : text });
         audio.play('achievement');
         break;
-      case 'research':
-        store.toast({ kind: 'research', title: 'Research complete', text: l.text.replace(/^Research complete: /, '') });
+      case 'research': {
+        const r = m?.k === 'research' ? RESEARCH_BY_ID[m.id] : undefined;
+        const unlocks = r ? researchUnlocks(r.id) : [];
+        store.toast({ kind: 'research', title: t.toast.research, text: r ? `${r.name}${unlocks.length ? ` (${unlocks.join(', ')})` : ''}` : text });
         audio.play('research');
         break;
-      case 'unlock':
-        store.toast({ kind: 'unlock', title: l.text.startsWith('New metric') ? 'New metric' : 'Unlocked', text: l.text.replace(/^New metric: /, '') }, 6000);
+      }
+      case 'unlock': {
+        const metric = m?.k === 'discover' && m.key !== 'nodes' && m.key !== 'automation';
+        const [, ...rest] = text.split(': ');
+        store.toast({ kind: 'unlock', title: metric ? t.toast.newMetric : t.toast.unlocked, text: metric ? rest.join(': ') : text }, 6000);
         audio.play('unlock');
         break;
+      }
       case 'event': {
-        const [name, ...rest] = l.text.split(': ');
-        store.toast({ kind: 'warning', title: name, text: rest.join(': ') }, 5000);
+        const def = m?.k === 'event' ? EVENT_BY_ID[m.id] : undefined;
+        if (def) store.toast({ kind: 'warning', title: def.name, text: def.desc }, 5000);
+        else {
+          const [name, ...rest] = text.split(': ');
+          store.toast({ kind: 'warning', title: name, text: rest.join(': ') }, 5000);
+        }
         audio.play('alert');
         break;
       }

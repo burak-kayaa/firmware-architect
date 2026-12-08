@@ -1,6 +1,8 @@
 // Number and unit formatting for the UI (spec §31: "big numbers are displayed correctly").
 // Pure functions; the notation setting is passed in explicitly.
 
+import { t } from '../i18n/index.ts';
+
 export type Notation = 'suffix' | 'scientific';
 
 // short-scale suffixes: thousand, million, billion, trillion, quadrillion, quintillion, ...
@@ -47,37 +49,38 @@ export function fmt(n: number, notation: Notation = 'suffix', smallDecimals = 2)
 }
 
 export const fmtCredits = (n: number, notation: Notation = 'suffix') => fmt(n, notation);
-export const fmtRate = (n: number, notation: Notation = 'suffix') => `${fmt(n, notation)}/s`;
+export const fmtRate = (n: number, notation: Notation = 'suffix') => `${fmt(n, notation)}/${t.units.s}`;
 
 export function fmtPct(x: number, digits = 0): string {
   if (!Number.isFinite(x)) return '—';
   const p = x * 100;
-  if (digits === 0 && p > 0 && p < 1) return '<1%';
-  if (digits === 0 && p < 100 && p > 99.5) return '>99%';
-  return `${p.toFixed(digits)}%`;
+  if (digits === 0 && p > 0 && p < 1) return `<${t.percent('1')}`;
+  if (digits === 0 && p < 100 && p > 99.5) return `>${t.percent('99')}`;
+  return t.percent(p.toFixed(digits));
 }
 
 /** Signed percentage change, e.g. +12.5% / -3% (for what-if previews). */
 export function fmtDeltaPct(before: number, after: number): string {
-  if (!(before > 0)) return after > 0 ? '+∞%' : '±0%';
+  if (!(before > 0)) return after > 0 ? `+${t.percent('∞')}` : `±${t.percent('0')}`;
   const d = (after - before) / before;
-  if (Math.abs(d) < 0.0005) return '±0%';
+  if (Math.abs(d) < 0.0005) return `±${t.percent('0')}`;
   const p = d * 100;
   const s = Math.abs(p) >= 100 ? p.toFixed(0) : Math.abs(p) >= 10 ? p.toFixed(1) : p.toFixed(2);
-  return `${d > 0 ? '+' : ''}${trim(s)}%`;
+  return d > 0 ? `+${t.percent(trim(s))}` : `-${t.percent(trim(s).replace(/^-/, ''))}`;
 }
 
 /** Durations: 45s, 3m 05s, 1h 02m, 2d 4h. */
 export function fmtDuration(seconds: number): string {
   if (!Number.isFinite(seconds)) return '∞';
   if (seconds < 0) seconds = 0;
+  const u = t.units;
   const s = Math.floor(seconds);
-  if (s < 60) return `${s}s`;
+  if (s < 60) return `${s}${u.s}`;
   const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
-  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
-  if (h < 24) return `${h}h ${String(m % 60).padStart(2, '0')}m`;
-  if (d < 1000) return `${d}d ${h % 24}h`;
-  return `${fmt(d)}d`;
+  if (m < 60) return `${m}${u.m} ${String(s % 60).padStart(2, '0')}${u.s}`;
+  if (h < 24) return `${h}${u.h} ${String(m % 60).padStart(2, '0')}${u.m}`;
+  if (d < 1000) return `${d}${u.d} ${h % 24}${u.h}`;
+  return `${fmt(d)}${u.d}`;
 }
 
 function unit(n: number, units: [number, string][], decimals = 1): string {
@@ -102,4 +105,4 @@ export const fmtHz = (hz: number) => unit(hz, [[1e9, 'GHz'], [1e6, 'MHz'], [1e3,
 export const fmtMHz = (mhz: number) => fmtHz(mhz * 1e6);
 export const fmtPower = (mW: number) => unit(mW, [[1e6, 'kW'], [1e3, 'W'], [1, 'mW']]);
 export const fmtTemp = (c: number) => (Number.isFinite(c) ? `${c.toFixed(0)} °C` : '—');
-export const fmtOps = (n: number, notation: Notation = 'suffix') => `${fmt(n, notation)} ops/s`;
+export const fmtOps = (n: number, notation: Notation = 'suffix') => `${fmt(n, notation)} ${t.units.ops}`;

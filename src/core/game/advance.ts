@@ -6,7 +6,7 @@
 // So 600 ticks of 0.1 s and one tick of 60 s produce the same state (tests/economy.test.ts).
 
 import { ACHIEVEMENTS } from '../content/achievements.ts';
-import { AUTO_FIX_AFTER, EVENT_BY_ID, EVENT_CHECK_INTERVAL, EVENTS, MAX_ACTIVE_EVENTS } from '../content/events.ts';
+import { AUTO_FIX_AFTER, EVENT_CHECK_INTERVAL, EVENTS, MAX_ACTIVE_EVENTS } from '../content/events.ts';
 import { RESEARCH, RESEARCH_BY_ID } from '../content/research.ts';
 import { nextRandom } from '../rng.ts';
 import type { Snapshot } from '../sim/model.ts';
@@ -14,7 +14,8 @@ import {
   baselineSnapshot, buy, completeResearch, researchAvailable, researchSlots, researchSpeed, snapshotOf, startResearch,
   statsOf, storeCandidates, updateDiscovery, type Candidate,
 } from './engine.ts';
-import { addLog, type GameState, type OfflineReport } from './state.ts';
+import type { GameState, OfflineReport } from './state.ts';
+import { log } from '../../i18n/log.ts';
 
 export const GRID = 1;                    // game seconds between periodic checks (online)
 export const OFFLINE_GRID = 60;           // coarser grid while simulating offline time
@@ -84,8 +85,8 @@ export function advance(state: GameState, dt: number, opts: AdvanceOpts = {}, ac
     }
     if (state.events.active.length) {
       const still = state.events.active.filter((e) => {
-        if (e.remaining <= 1e-9) { addLog(state, 'info', `${EVENT_BY_ID[e.id]?.name ?? e.id} resolved itself.`); return false; }
-        if (autoFix && e.age >= AUTO_FIX_AFTER - 1e-9) { addLog(state, 'auto', `${EVENT_BY_ID[e.id]?.name ?? e.id} fixed automatically.`); return false; }
+        if (e.remaining <= 1e-9) { log(state, 'info', { k: 'resolved', id: e.id }); return false; }
+        if (autoFix && e.age >= AUTO_FIX_AFTER - 1e-9) { log(state, 'auto', { k: 'autoFixed', id: e.id }); return false; }
         return true;
       });
       state.events.active = still;
@@ -123,22 +124,10 @@ function periodic(state: GameState, o: { offline: boolean; eventsOn: boolean; au
   checkAchievements(state, snap, stats);
 }
 
-const DISCOVERY_TEXT: Record<string, string> = {
-  memory: 'New metric: RAM. Every operation in flight needs buffer memory.',
-  comms: 'New metric: Bus. The link to the host has a limited byte rate.',
-  power: 'New metric: Power. The supply can only deliver so many milliwatts.',
-  thermal: 'New metric: Temperature. Hot silicon has to slow its clock down.',
-  flash: 'New metric: Flash. Firmware has to fit into program memory.',
-  reliability: 'New metric: Reliability. Late or corrupted results earn nothing.',
-  membw: 'New metric: Memory bandwidth. Bytes per second across the memory bus.',
-  accel: 'New metric: Accelerators. Dedicated engines have their own capacity.',
-  nodes: 'The system is now distributed across several controller nodes.',
-  automation: 'Automation upgrades are now available.',
-};
+const DISCOVERY_KEYS = new Set(['memory', 'comms', 'power', 'thermal', 'flash', 'reliability', 'membw', 'accel', 'nodes', 'automation']);
 
 function onDiscover(state: GameState, key: string): void {
-  const text = DISCOVERY_TEXT[key];
-  if (text) addLog(state, 'unlock', text);
+  if (DISCOVERY_KEYS.has(key)) log(state, 'unlock', { k: 'discover', key });
 }
 
 // ---------------------------------------------------------------------------
@@ -159,7 +148,7 @@ function rollEvents(state: GameState, snap: Snapshot): void {
       state.events.active.push({ id: def.id, remaining: def.duration(ctx), age: 0 });
       state.stats.eventsTotal += 1;
       if (def.id === 'watchdog_reset') state.stats.sinceOutage = 0;
-      addLog(state, 'event', `${def.name}: ${def.desc}`);
+      log(state, 'event', { k: 'event', id: def.id });
     }
   }
 }
@@ -196,14 +185,14 @@ function runAutomation(state: GameState): number {
     if (!res.ok) break;
     n++;
     const lvl = state.levels[pick.def.id];
-    addLog(state, 'auto', `Auto-buyer installed ${pick.def.name}${pick.def.levelNames ? `: ${pick.def.levelNames[lvl - 1] ?? ''}` : ` (L${lvl})`}.`);
+    log(state, 'auto', { k: 'autoBuy', id: pick.def.id, lvl });
   }
   if (stats['auto.research'] >= 1 && state.settings.autoResearch) {
     while (state.research.active.length < researchSlots(state)) {
       const limit = state.credits * Math.min(1, Math.max(0, state.settings.autoSpend));
       const avail = RESEARCH.filter((r) => researchAvailable(state, r) && r.cost <= limit).sort((a, b) => a.cost - b.cost);
       if (!avail.length || startResearch(state, avail[0].id)) break;
-      addLog(state, 'auto', `Research queue started ${avail[0].name}.`);
+      log(state, 'auto', { k: 'autoResearch', id: avail[0].id });
     }
   }
   return n;
@@ -219,7 +208,7 @@ export function checkAchievements(state: GameState, snap = snapshotOf(state), st
     if (a.check(state, snap, stats)) {
       state.achievements[a.id] = state.allTime.gameTime;
       got.push(a.id);
-      addLog(state, 'achievement', `Achievement: ${a.name}`);
+      log(state, 'achievement', { k: 'achievement', id: a.id });
     }
   }
   return got;

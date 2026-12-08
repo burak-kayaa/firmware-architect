@@ -13,14 +13,10 @@ import { Dialog } from './Modals.tsx';
 import { BrandMark, Icon } from './icons.tsx';
 import { BoardView } from './Bench.tsx';
 import { n, rate } from './helpers.ts';
+import { t } from '../i18n/index.ts';
+import { LanguagePicker } from './LanguagePicker.tsx';
 
 // ---------------------------------------------------------------- first screen
-const SPEED_INFO: Record<Speed, { name: string; time: string }> = {
-  1: { name: 'Standard', time: 'About 8 to 13 hours to finish. Made for idle play across a few days.' },
-  3: { name: 'Brisk', time: 'About 2½ to 4½ hours. Upgrades and research arrive three times faster.' },
-  10: { name: 'Sprint', time: 'About 45 to 80 minutes. Everything runs ten times faster.' },
-};
-
 export function StartScreen() {
   const store = useGame();
   const [speed, setSpeed] = useState<Speed>(store.state.settings.speed);
@@ -28,25 +24,25 @@ export function StartScreen() {
     <div class="start" role="dialog" aria-modal="true" aria-labelledby="start-title">
       <div class="start-inner">
         <div class="start-copy">
-        <div class="brand" style="margin-bottom:18px"><BrandMark /><span>Firmware Architect</span></div>
-        <h1 id="start-title">One embedded system, from a breadboard to custom silicon.</h1>
-        <p class="lede">
-          It starts as an 8-bit microcontroller reading one sensor. Find what limits it, fix it, and watch the next limit
-          appear: CPU, memory, the bus, power, heat. Six eras later it runs neural networks on its own chip.
-        </p>
-        <div class="speeds" role="radiogroup" aria-label="Game speed">
+        <div class="start-top">
+          <div class="brand"><BrandMark /><span>Firmware Architect</span></div>
+          <LanguagePicker label={t.start.language} />
+        </div>
+        <h1 id="start-title">{t.start.title}</h1>
+        <p class="lede">{t.start.lede}</p>
+        <div class="speeds" role="radiogroup" aria-label={t.top.speed}>
           {SPEEDS.map((k) => (
             <button key={k} class="speed-card" role="radio" aria-checked={speed === k} aria-pressed={speed === k} onClick={() => setSpeed(k)}>
               <span class="speed-x">×{k}</span>
               <span class="speed-text">
-                <span class="speed-name">{SPEED_INFO[k].name}</span>
-                <span class="speed-time">{SPEED_INFO[k].time}</span>
+                <span class="speed-name">{t.start.speeds[k][0]}</span>
+                <span class="speed-time">{t.start.speeds[k][1]}</span>
               </span>
             </button>
           ))}
         </div>
-        <p class="start-note">You can change the speed at any time. While the game is closed the system keeps running at the same speed, for up to 8 hours of real time.</p>
-        <button class="btn btn-primary" style="padding:10px 22px;font-size:15px" data-autofocus onClick={() => store.actions.start(speed)}>Power on</button>
+        <p class="start-note">{t.start.note}</p>
+        <button class="btn btn-primary" style="padding:10px 22px;font-size:15px" data-autofocus onClick={() => store.actions.start(speed)}>{t.start.powerOn}</button>
         </div>
         <div class="board-frame start-board"><BoardView /></div>
       </div>
@@ -62,24 +58,21 @@ export function OfflineReport() {
   if (!r) return null;
   const capped = r.cappedFrom > r.realSeconds + 1;
   return (
-    <Dialog title="The system kept running" onClose={() => store.actions.ackOffline()}
-      foot={<button class="btn btn-primary" data-autofocus onClick={() => store.actions.ackOffline()}>Continue</button>}>
+    <Dialog title={t.offline.title} onClose={() => store.actions.ackOffline()}
+      foot={<button class="btn btn-primary" data-autofocus onClick={() => store.actions.ackOffline()}>{t.offline.continue}</button>}>
       <p>
-        You were away for {fmtDuration(capped ? r.cappedFrom : r.realSeconds)}.
-        {capped && ` Offline progress stops after ${fmtDuration(r.realSeconds)}.`}
-        {s.settings.speed > 1 && ` At ×${s.settings.speed} that is ${fmtDuration(r.gameSeconds)} of system time.`}
+        {t.offline.away(fmtDuration(capped ? r.cappedFrom : r.realSeconds))}
+        {capped && t.offline.capped(fmtDuration(r.realSeconds))}
+        {s.settings.speed > 1 && t.offline.speed(s.settings.speed, fmtDuration(r.gameSeconds))}
       </p>
       <dl class="report">
-        <dt>Credits earned</dt><dd class="num big">+{n(s, r.credits)}</dd>
-        <dt>Operations processed</dt><dd class="num">{n(s, r.ops)}</dd>
-        <dt>Offline efficiency</dt><dd class="num">{fmtPct(r.efficiency)}</dd>
-        {r.autoBought > 0 && <><dt>Installed by automation</dt><dd class="num">{r.autoBought}</dd></>}
+        <dt>{t.offline.credits}</dt><dd class="num big">+{n(s, r.credits)}</dd>
+        <dt>{t.offline.ops}</dt><dd class="num">{n(s, r.ops)}</dd>
+        <dt>{t.offline.eff}</dt><dd class="num">{fmtPct(r.efficiency)}</dd>
+        {r.autoBought > 0 && <><dt>{t.offline.auto}</dt><dd class="num">{r.autoBought}</dd></>}
       </dl>
-      {r.researchDone.length > 0 && <p>Research completed: {r.researchDone.map((id) => RESEARCH_BY_ID[id]?.name ?? id).join(', ')}.</p>}
-      <p class="muted" style="font-size:13px">
-        Unattended systems earn {fmtPct(r.efficiency)} of their online income. Watchdogs, error correction and fault tolerance raise it.
-        No system events happen while you are away.
-      </p>
+      {r.researchDone.length > 0 && <p>{t.offline.research(r.researchDone.map((id) => RESEARCH_BY_ID[id]?.name ?? id).join(', '))}</p>}
+      <p class="muted" style="font-size:13px">{t.offline.note(fmtPct(r.efficiency))}</p>
     </Dialog>
   );
 }
@@ -88,13 +81,13 @@ export function OfflineReport() {
 export function Toasts() {
   const store = useGame();
   const now = performance.now();
-  const list = store.ui.toasts.filter((t) => t.until > now);
+  const list = store.ui.toasts.filter((x) => x.until > now);
   return (
     <div class="toasts" aria-live="polite" aria-atomic="false">
-      {list.map((t) => (
-        <div key={t.id} class={`toast tk-${t.kind}`} role="status" onClick={() => store.setUi({ toasts: store.ui.toasts.filter((x) => x.id !== t.id) })}>
-          <div class="toast-title">{t.title}</div>
-          {t.text && <div class="toast-text">{t.text}</div>}
+      {list.map((x) => (
+        <div key={x.id} class={`toast tk-${x.kind}`} role="status" onClick={() => store.setUi({ toasts: store.ui.toasts.filter((y) => y.id !== x.id) })}>
+          <div class="toast-title">{x.title}</div>
+          {x.text && <div class="toast-text">{x.text}</div>}
         </div>
       ))}
     </div>
@@ -111,10 +104,10 @@ export function Banner() {
   const snap = snapshotOf(s);
   const track = useRef<{ shown: Resource | null; cand: Resource | null; since: number }>({ shown: snap.binding, cand: snap.binding, since: 0 });
   const now = performance.now();
-  const t = track.current;
-  if (snap.binding !== t.cand) { t.cand = snap.binding; t.since = now; }
-  if (t.cand !== t.shown && now - t.since >= DEBOUNCE_MS) t.shown = t.cand;
-  const b = t.shown;
+  const tr = track.current;
+  if (snap.binding !== tr.cand) { tr.cand = snap.binding; tr.since = now; }
+  if (tr.cand !== tr.shown && now - tr.since >= DEBOUNCE_MS) tr.shown = tr.cand;
+  const b = tr.shown;
   const openDiag = () => {
     store.setUi({ diagnoseOpen: true, mobileTab: 'system' });
     requestAnimationFrame(() => document.getElementById('diagnostics')?.scrollIntoView({ behavior: s.settings.reducedMotion ? 'auto' : 'smooth', block: 'nearest' }));
@@ -124,39 +117,39 @@ export function Banner() {
   if (s.stats.purchases === 0) {
     body = <>
       <Icon name="info" class="st-icon" />
-      <span class="banner-title">Getting started</span>
-      <span class="banner-text">Process a few samples by hand, then install your first upgrade from the store on the right.</span>
+      <span class="banner-title">{t.banner.gettingStarted}</span>
+      <span class="banner-text">{t.banner.gettingStartedText}</span>
     </>;
   } else if (b && snap.binding === b) {
     const loss = Math.max(0, snap.potential - snap.income);
     const stacked = RESOURCES.filter((r) => r !== b && snap.caps[r] < snap.demand).sort((x, y) => snap.caps[y] - snap.caps[x]);
     body = <>
       <Icon name="bad" class="st-icon st-bad" />
-      <span class="banner-title">{RESOURCE_NAMES[b]} bottleneck</span>
+      <span class="banner-title">{t.diag.title(RESOURCE_NAMES[b])}</span>
       <span class="banner-text">
-        {stacked.length > 0 && `${namesOf(stacked)} over capacity too. `}
-        Losing <span class="num">{rate(s, loss)}</span>, {fmtPct(loss / Math.max(1e-12, snap.potential))} of potential income.
+        {stacked.length > 0 && t.banner.overToo(namesOf(stacked))}
+        {t.banner.losing} <span class="num">{rate(s, loss)}</span>{t.banner.ofPotential(fmtPct(loss / Math.max(1e-12, snap.potential)))}
       </span>
-      <button class="btn btn-small" onClick={openDiag}>Diagnose</button>
+      <button class="btn btn-small" onClick={openDiag}>{t.banner.diagnose}</button>
     </>;
   } else if (!snap.binding) {
     body = <>
       <Icon name="ok" class="st-icon st-ok" />
-      <span class="banner-title">No bottleneck</span>
-      <span class="banner-text">The system processes every sample it is given. More workload earns more.</span>
+      <span class="banner-title">{t.banner.none}</span>
+      <span class="banner-text">{t.banner.noneText}</span>
     </>;
   } else {
     body = <>
       <Icon name="warn" class="st-icon st-warn" />
-      <span class="banner-title">Analysing</span>
-      <span class="banner-text">The limiting resource is changing.</span>
+      <span class="banner-title">{t.banner.analysing}</span>
+      <span class="banner-text">{t.banner.analysingText}</span>
     </>;
   }
   return (
     <footer class={`banner ${b && snap.binding === b && s.stats.purchases > 0 ? 'is-bad' : ''}`} aria-live="polite">
       {body}
       {s.events.active.length > 0 && (
-        <span class="badge badge-loss" style="margin-left:auto"><Icon name="alert" size={14} /> {s.events.active.length} system event{s.events.active.length > 1 ? 's' : ''}</span>
+        <span class="badge badge-loss" style="margin-left:auto"><Icon name="alert" size={14} /> {t.banner.events(s.events.active.length)}</span>
       )}
     </footer>
   );
@@ -167,11 +160,11 @@ export function LockedOut({ onPlayHere }: { onPlayHere: () => void }) {
   return (
     <div class="scrim" style="z-index:60">
       <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="lock-title">
-        <div class="modal-head"><h2 class="modal-title" id="lock-title">Open in another tab</h2></div>
+        <div class="modal-head"><h2 class="modal-title" id="lock-title">{t.locked.title}</h2></div>
         <div class="modal-body">
-          <p>Firmware Architect is running in another tab or window. Only one can play at a time, so the two never overwrite each other's progress.</p>
+          <p>{t.locked.text}</p>
         </div>
-        <div class="modal-foot"><button class="btn btn-primary" onClick={onPlayHere}>Play here</button></div>
+        <div class="modal-foot"><button class="btn btn-primary" onClick={onPlayHere}>{t.locked.play}</button></div>
       </div>
     </div>
   );

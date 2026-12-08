@@ -1,5 +1,6 @@
 import { useRef } from 'preact/hooks';
-import { ERA_NAMES, prestigeAvailable, snapshotOf } from '../core/game/engine.ts';
+import { prestigeAvailable, snapshotOf } from '../core/game/engine.ts';
+import { t } from '../i18n/index.ts';
 import { SPEEDS } from '../core/game/state.ts';
 import { fmtPct } from '../core/format.ts';
 import { useGame } from '../app/store.ts';
@@ -26,45 +27,45 @@ export function TopBar() {
       <div class="brand"><BrandMark /><span>Firmware Architect</span></div>
       <div class="credits">
         <span class="credits-value num" aria-live="off">{n(s, s.credits)}</span>
-        <span class="credits-label">credits</span>
+        <span class="credits-label">{t.top.credits}</span>
       </div>
       <div class="stat">
         <span key={flash.current.key} class={`stat-value num ${flash.current.cls}`}>+{rate(s, snap.income)}</span>
-        <span class="stat-label">income</span>
+        <span class="stat-label">{t.top.income}</span>
       </div>
       {showPotential && (
-        <div class="stat stat-hide-sm" title="What the system would earn if nothing limited it">
+        <div class="stat stat-hide-sm" title={t.top.potentialTitle}>
           <span class="stat-value num dim">{rate(s, snap.potential)}</span>
-          <span class="stat-label">potential, {fmtPct(snap.efficiency)} efficient</span>
+          <span class="stat-label">{t.top.potential(fmtPct(snap.efficiency))}</span>
         </div>
       )}
-      <button class="era-chip" onClick={() => open({ kind: 'generation' })} title="Eras and next generation">
-        <span class="era-num">Era {snap.era}{s.prestige.generation > 1 ? `, generation ${s.prestige.generation}` : ''}</span>
-        <span class="era-name">{ERA_NAMES[snap.era]}</span>
+      <button class="era-chip" onClick={() => open({ kind: 'generation' })} title={t.top.eraTitle}>
+        <span class="era-num">{t.top.era(snap.era)}{s.prestige.generation > 1 ? t.top.generation(s.prestige.generation) : ''}</span>
+        <span class="era-name">{t.eras[snap.era]}</span>
       </button>
       <div class="stat stat-hide-md">
         <span class="stat-value num dim">{n(s, s.allTimeOps)}</span>
-        <span class="stat-label">operations processed</span>
+        <span class="stat-label">{t.top.ops}</span>
       </div>
       <div class="topbar-spacer" />
-      <div class="speed" role="group" aria-label="Game speed">
+      <div class="speed" role="group" aria-label={t.top.speed}>
         {SPEEDS.map((k) => (
-          <button key={k} aria-pressed={s.settings.speed === k} onClick={() => store.actions.setSpeed(k)} title={`Game speed ×${k}`}>×{k}</button>
+          <button key={k} aria-pressed={s.settings.speed === k} onClick={() => store.actions.setSpeed(k)} title={t.top.speedTitle(k)}>×{k}</button>
         ))}
       </div>
-      <button class="icon-btn" onClick={() => open({ kind: 'achievements' })} title={`Achievements (${newAchievements})`} aria-label="Achievements">
+      <button class="icon-btn" onClick={() => open({ kind: 'achievements' })} title={t.top.achievementsTitle(newAchievements)} aria-label={t.top.achievements}>
         <Icon name="trophy" />
       </button>
-      <button class="icon-btn" onClick={() => open({ kind: 'encyclopedia' })} title="Encyclopedia" aria-label="Encyclopedia">
+      <button class="icon-btn" onClick={() => open({ kind: 'encyclopedia' })} title={t.top.encyclopedia} aria-label={t.top.encyclopedia}>
         <Icon name="book" />
       </button>
       {canGenerate && (
-        <button class="icon-btn" onClick={() => open({ kind: 'generation' })} title="Next generation" aria-label="Next generation">
+        <button class="icon-btn" onClick={() => open({ kind: 'generation' })} title={t.top.nextGen} aria-label={t.top.nextGen}>
           <Icon name="layers" />
           {prestigeAvailable(s) && <span class="dot" />}
         </button>
       )}
-      <button class="icon-btn" onClick={() => open({ kind: 'settings' })} title="Settings" aria-label="Settings">
+      <button class="icon-btn" onClick={() => open({ kind: 'settings' })} title={t.top.settings} aria-label={t.top.settings}>
         <Icon name="gear" />
       </button>
     </header>

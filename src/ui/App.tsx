@@ -9,12 +9,9 @@ import { StorePanel } from './StorePanel.tsx';
 import { Modals } from './Modals.tsx';
 import { Banner, LockedOut, OfflineReport, StartScreen, Toasts } from './Overlays.tsx';
 import { Icon } from './icons.tsx';
+import { t } from '../i18n/index.ts';
 
-const TABS = [
-  { id: 'system', label: 'System' },
-  { id: 'board', label: 'Board' },
-  { id: 'store', label: 'Store' },
-] as const;
+const TABS = ['system', 'board', 'store'] as const;
 
 export function App({ onPlayHere }: { onPlayHere: () => void }) {
   const store = useStore();
@@ -38,9 +35,9 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
     return (
       <div class="start">
         <div class="start-inner">
-          <h1 style="font-size:28px">This save needs a newer version</h1>
+          <h1 style="font-size:28px">{t.fatal.title}</h1>
           <p class="lede">{ui.fatal}</p>
-          <button class="btn btn-primary" onClick={() => location.reload()}>Reload</button>
+          <button class="btn btn-primary" onClick={() => location.reload()}>{t.fatal.reload}</button>
         </div>
       </div>
     );
@@ -49,12 +46,12 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
   return (
     <div class={`app ${s.settings.reducedMotion ? 'reduced' : ''}`}>
       <TopBar />
-      <nav class="mobile-tabs" role="tablist" aria-label="Sections">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" data-tab={t.id} data-board={ui.mobileTab === 'board' ? 'true' : undefined}
-            aria-selected={ui.mobileTab === t.id} onClick={() => store.setUi({ mobileTab: t.id })}>
-            {t.label}
-            {t.id === 'system' && s.events.active.length > 0 && <Icon name="alert" class="st-icon st-bad" size={14} />}
+      <nav class="mobile-tabs" role="tablist" aria-label={t.tabs.aria}>
+        {TABS.map((id) => (
+          <button key={id} role="tab" data-tab={id} data-board={ui.mobileTab === 'board' ? 'true' : undefined}
+            aria-selected={ui.mobileTab === id} onClick={() => store.setUi({ mobileTab: id })}>
+            {t.tabs[id]}
+            {id === 'system' && s.events.active.length > 0 && <Icon name="alert" class="st-icon st-bad" size={14} />}
           </button>
         ))}
       </nav>

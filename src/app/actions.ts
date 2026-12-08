@@ -5,43 +5,42 @@ import {
   ClickLimiter, buy, buyPerk, click, fixEvent, preview, prestige, purchaseError, startResearch, type PurchaseError,
 } from '../core/game/engine.ts';
 import { clearSave, exportSave, importSave, saveToStorage, writeBackup, type KV, type SaveError } from '../core/game/save.ts';
-import { addLog, newGame, type GameState, type Settings, type Speed } from '../core/game/state.ts';
+import { newGame, type GameState, type Settings, type Speed } from '../core/game/state.ts';
 import { UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { RESEARCH_BY_ID } from '../core/content/research.ts';
-import { EVENT_BY_ID } from '../core/content/events.ts';
 import { fmt, fmtDuration } from '../core/format.ts';
 import type { AudioEngine } from '../audio/audio.ts';
 import type { GameStore } from './store.ts';
+import { t, type Lang } from '../i18n/index.ts';
+import { log } from '../i18n/log.ts';
+import { applyLanguage, saveLanguage } from './language.ts';
 
 export function purchaseErrorText(state: GameState, id: string, e: PurchaseError): string {
   const def = UPGRADE_BY_ID[id];
+  const E = t.errors;
   switch (e) {
-    case 'funds': return 'Not enough credits yet.';
-    case 'research': return `Needs research: ${RESEARCH_BY_ID[def.research ?? '']?.name ?? 'unknown'}.`;
+    case 'funds': return E.funds;
+    case 'research': return E.research(RESEARCH_BY_ID[def.research ?? '']?.name ?? E.unknownResearch);
     case 'requirements': {
       const target = (state.levels[id] ?? 0) + 1;
       const reqs = [...(def.requires ?? []), ...(def.levelRequires?.[target] ?? [])]
         .filter((r) => (state.levels[r.id] ?? 0) < (r.level ?? 1))
         .map((r) => `${UPGRADE_BY_ID[r.id]?.name ?? r.id}${(r.level ?? 1) > 1 ? ` L${r.level}` : ''}`);
-      return `Requires ${reqs.join(' and ')}.`;
+      return E.requires(reqs);
     }
-    case 'maxed': return 'Already at its highest level.';
-    case 'hidden': return 'Replaced by newer hardware.';
-    case 'unknown': return 'Unknown upgrade.';
-    case 'blocked:flash': return 'The firmware would not fit in flash. Expand the flash first.';
-    case 'blocked:sram': return 'Static data would use more than 85 % of the SRAM. Add RAM first.';
-    case 'blocked:power': return 'Fixed loads would use more than 70 % of the power supply. Upgrade the supply first.';
-    case 'blocked:thermal': return 'Fixed heat would use more than 70 % of the thermal budget. Improve cooling first.';
+    case 'maxed': return E.maxed;
+    case 'hidden': return E.hidden;
+    case 'unknown': return E.unknown;
+    case 'blocked:flash': return E.flash;
+    case 'blocked:sram': return E.sram;
+    case 'blocked:power': return E.power;
+    case 'blocked:thermal': return E.thermal;
   }
 }
 
-export const SAVE_ERROR_TEXT: Record<SaveError, string> = {
-  empty: 'There is no save to load.',
-  syntax: 'This is not a Firmware Architect save string, or it was cut off while copying.',
-  shape: 'The data is not a Firmware Architect save.',
-  future: 'This save comes from a newer version of the game. Update the game to load it.',
-  migration: 'This save is from an old version that can no longer be converted.',
-};
+export const PEEK_KEY = 'firmware-architect/peek';
+
+export const saveErrorText = (e: SaveError): string => t.saveErrors[e];
 
 export class Actions {
   private limiter = new ClickLimiter();
@@ -86,11 +85,23 @@ export class Actions {
     if (!r.ok) { this.audio.play('error'); return; }
     const def = UPGRADE_BY_ID[id];
     const lvl = this.s.levels[id];
-    const name = def.levelNames ? `${def.name}: ${def.levelNames[lvl - 1] ?? `L${lvl}`}` : def.maxLevel > 1 ? `${def.name} L${lvl}` : def.name;
-    addLog(this.s, 'install', `Installed ${name}`);
+    log(this.s, 'install', { k: 'install', id, lvl });
     this.audio.play(def.firmware ? 'installFw' : 'install');
-    if (this.store.ui.modal?.kind === 'confirm-install') this.store.setUi({ modal: null });
+    const lastInstall = { id, lvl, at: performance.now() };
+    this.store.setUi(this.store.ui.modal?.kind === 'confirm-install' ? { modal: null, lastInstall } : { lastInstall });
+  }
+
+  /** Switch the interface and content language; stored per browser, not in the save. */
+  setLanguage(l: Lang): void {
+    applyLanguage(l);
+    saveLanguage(this.kv, l);
     this.store.notify();
+  }
+
+  /** Narrow screens: keep the board visible above the store (device preference). */
+  setPeekPinned(on: boolean): void {
+    try { this.kv.setItem(PEEK_KEY, on ? '1' : '0'); } catch { /* ignore */ }
+    this.store.setUi({ peekPinned: on });
   }
 
   manualOp(): void {
@@ -106,7 +117,7 @@ export class Actions {
     const err = startResearch(this.s, id);
     if (err) {
       this.audio.play('error');
-      const text = err === 'funds' ? 'Not enough credits yet.' : err === 'slots' ? 'All research slots are busy. An R&D Lab adds slots.' : 'Not available yet.';
+      const text = err === 'funds' ? t.errors.funds : err === 'slots' ? t.errors.slots : t.errors.notAvailable;
       this.store.toast({ kind: 'warning', title: RESEARCH_BY_ID[id]?.name ?? id, text }, 3500);
       return;
     }
@@ -117,7 +128,7 @@ export class Actions {
   fix(id: string): void {
     this.audio.unlock();
     if (fixEvent(this.s, id)) {
-      addLog(this.s, 'info', `${EVENT_BY_ID[id]?.name ?? id} fixed.`);
+      log(this.s, 'info', { k: 'fixed', id });
       this.audio.play('fix');
       this.store.notify();
     }
@@ -133,7 +144,7 @@ export class Actions {
   setSpeed(speed: Speed): void {
     if (speed === this.s.settings.speed) return;
     this.settings({ speed });
-    addLog(this.s, 'info', `Game speed set to ×${speed}.`);
+    log(this.s, 'info', { k: 'speed', speed });
   }
 
   /** First screen: the player picks a speed and powers the board on. */
@@ -142,7 +153,7 @@ export class Actions {
     this.s.settings = { ...this.s.settings, speed };
     this.s.started = true;
     this.s.time.lastSaved = Date.now();
-    addLog(this.s, 'info', `Power on. Game speed ×${speed}.`);
+    log(this.s, 'info', { k: 'powerOn', speed });
     this.audio.configure(this.s.settings);
     this.audio.play('unlock');
     this.save();
@@ -162,7 +173,7 @@ export class Actions {
     if (r && r.realSeconds >= 60) this.store.feedback?.skip();   // the offline report summarises it
     if (r && r.realSeconds < 60) {
       acknowledgeOffline(this.s);
-      if (r.credits > 0) this.store.toast({ kind: 'info', title: `+${fmt(r.credits, this.s.settings.notation)} credits`, text: `while away for ${fmtDuration(r.realSeconds)}` }, 3000);
+      if (r.credits > 0) this.store.toast({ kind: 'info', title: t.toast.away(fmt(r.credits, this.s.settings.notation)), text: t.toast.awayText(fmtDuration(r.realSeconds)) }, 3000);
     }
     this.save();
     this.store.notify();
@@ -190,16 +201,16 @@ export class Actions {
 
   importCode(text: string): string | null {
     const r = importSave(text);
-    if (!r.ok) return r.detail && r.error === 'syntax' ? SAVE_ERROR_TEXT.syntax : SAVE_ERROR_TEXT[r.error];
+    if (!r.ok) return saveErrorText(r.error);
     writeBackup(this.kv, this.s);           // the current game stays recoverable
     r.state.time.lastSaved = Date.now();    // an imported save does not earn offline progress
     r.state.pendingOffline = null;
     this.store.state = r.state;
-    addLog(this.store.state, 'info', 'Save imported.');
+    log(this.store.state, 'info', { k: 'imported' });
     this.audio.configure(this.store.state.settings);
     this.save();
     this.store.setUi({ modal: null });
-    this.store.toast({ kind: 'info', title: 'Save imported' });
+    this.store.toast({ kind: 'info', title: t.toast.imported });
     return null;
   }
 

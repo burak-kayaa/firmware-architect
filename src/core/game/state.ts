@@ -10,7 +10,16 @@ export interface ActiveResearch { id: string; progress: number }   // progress i
 export interface ActiveEvent { id: string; remaining: number; age: number }
 
 export type LogKind = 'era' | 'research' | 'event' | 'achievement' | 'unlock' | 'info' | 'auto' | 'warning' | 'install';
-export interface LogEntry { n: number; t: number; kind: LogKind; text: string }
+/** Structured log message: rendered in the current language at display time (`text` is the fallback). */
+export type LogMsg =
+  | { k: 'install' | 'autoBuy'; id: string; lvl: number }
+  | { k: 'fixed' | 'resolved' | 'autoFixed' | 'event' | 'autoResearch' | 'achievement' | 'research'; id: string }
+  | { k: 'discover'; key: string }
+  | { k: 'era'; era: number }
+  | { k: 'complete' | 'imported' }
+  | { k: 'generation'; gen: number; ap: number }
+  | { k: 'speed' | 'powerOn'; speed: number };
+export interface LogEntry { n: number; t: number; kind: LogKind; text: string; m?: LogMsg }
 
 export interface OfflineReport {
   realSeconds: number;      // wall-clock time away (after the 8 h cap)
@@ -119,8 +128,8 @@ export function newGame(now: number, seed = 0x1234abcd): GameState {
   };
 }
 
-export function addLog(state: GameState, kind: LogKind, text: string): void {
+export function addLog(state: GameState, kind: LogKind, text: string, m?: LogMsg): void {
   state.logSeq += 1;
-  state.log.push({ n: state.logSeq, t: state.stats.gameTime, kind, text });
+  state.log.push(m ? { n: state.logSeq, t: state.stats.gameTime, kind, text, m } : { n: state.logSeq, t: state.stats.gameTime, kind, text });
   if (state.log.length > 60) state.log.splice(0, state.log.length - 60);
 }

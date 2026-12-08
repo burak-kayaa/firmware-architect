@@ -36,12 +36,14 @@ export interface UiState {
   storageOk: boolean;
   notice: string | null;           // one-off load notice (recovered save, repaired fields...)
   fatal: string | null;            // the save cannot be used by this version: play is blocked, nothing is written
+  lastInstall: { id: string; lvl: number; at: number } | null;   // last manual install (performance.now), for the board peek
+  peekPinned: boolean;             // narrow screens: keep the board visible above the store
 }
 
 export function defaultUi(): UiState {
   return {
     storeTab: 'upgrades', storeKind: 'production', category: 'all', mobileTab: 'board', modal: null, toasts: [],
-    hover: null, diagnoseOpen: false, lockedOut: false, storageOk: true, notice: null, fatal: null,
+    hover: null, diagnoseOpen: false, lockedOut: false, storageOk: true, notice: null, fatal: null, lastInstall: null, peekPinned: false,
   };
 }
 

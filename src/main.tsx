@@ -5,6 +5,12 @@ import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
+// latin-ext carries the Turkish letters (ğ, ş, ı, İ); browsers fetch it only when such a glyph is shown.
+import '@fontsource/ibm-plex-sans/latin-ext-400.css';
+import '@fontsource/ibm-plex-sans/latin-ext-500.css';
+import '@fontsource/ibm-plex-sans/latin-ext-600.css';
+import '@fontsource/ibm-plex-mono/latin-ext-400.css';
+import '@fontsource/ibm-plex-mono/latin-ext-500.css';
 import './ui/styles.css';
 
 import { render } from 'preact';
@@ -12,7 +18,9 @@ import { loadFromStorage } from './core/game/save.ts';
 import { newGame, type GameState } from './core/game/state.ts';
 import { fmt } from './core/format.ts';
 import { GameStore, StoreContext } from './app/store.ts';
-import { Actions, SAVE_ERROR_TEXT } from './app/actions.ts';
+import { Actions, PEEK_KEY, saveErrorText } from './app/actions.ts';
+import { applyLanguage, initialLanguage } from './app/language.ts';
+import { t } from './i18n/index.ts';
 import { GameLoop } from './app/loop.ts';
 import { Feedback } from './app/feedback.ts';
 import { browserKV, TabLock } from './app/storage.ts';
@@ -21,6 +29,7 @@ import { AudioEngine } from './audio/audio.ts';
 import { App } from './ui/App.tsx';
 
 const { kv, persistent } = browserKV();
+applyLanguage(initialLanguage(kv));     // before anything renders or logs
 const seed = () => (Math.random() * 2 ** 32) >>> 0;
 
 function loadState(): { state: GameState; notice: string | null; fatal: string | null } {
@@ -29,17 +38,17 @@ function loadState(): { state: GameState; notice: string | null; fatal: string |
     case 'new':
       return { state: newGame(Date.now(), seed()), notice: null, fatal: null };
     case 'loaded':
-      return { state: o.state, notice: o.repaired.length ? 'Some values in the save were out of range and have been repaired.' : null, fatal: null };
+      return { state: o.state, notice: o.repaired.length ? t.boot.repaired : null, fatal: null };
     case 'recovered':
       return {
         state: o.state, fatal: null,
-        notice: o.error === 'empty' ? null : `The save could not be read, so the backup copy was loaded. ${SAVE_ERROR_TEXT[o.error]}`,
+        notice: o.error === 'empty' ? null : t.boot.recovered(saveErrorText(o.error)),
       };
     case 'corrupt':
-      if (o.error === 'future') return { state: newGame(Date.now(), seed()), notice: null, fatal: SAVE_ERROR_TEXT.future };
+      if (o.error === 'future') return { state: newGame(Date.now(), seed()), notice: null, fatal: saveErrorText('future') };
       return {
         state: newGame(Date.now(), seed()), fatal: null,
-        notice: `The save could not be read and there is no backup, so a new game was started. The damaged data is kept in browser storage. ${SAVE_ERROR_TEXT[o.error]}`,
+        notice: t.boot.corrupt(saveErrorText(o.error)),
       };
   }
 }
@@ -54,7 +63,9 @@ store.actions = actions;
 store.audio = audio;
 store.loop = loop;
 store.feedback = feedback;
-store.ui = { ...store.ui, storageOk: persistent, fatal: boot.fatal };
+let peekPinned = false;
+try { peekPinned = kv.getItem(PEEK_KEY) === '1'; } catch { /* default */ }
+store.ui = { ...store.ui, storageOk: persistent, fatal: boot.fatal, peekPinned };
 audio.configure(boot.state.settings);
 
 const lock = new TabLock(kv, () => lockOut());
@@ -86,15 +97,15 @@ store.subscribe(() => feedback.sync());
 let lastTitle = '';
 store.subscribe(() => {
   const s = store.state;
-  const t = s.started ? `${fmt(s.credits, s.settings.notation)} credits | Firmware Architect` : 'Firmware Architect';
-  if (t !== lastTitle) { document.title = t; lastTitle = t; }
+  const title = s.started ? t.boot.titleCredits(fmt(s.credits, s.settings.notation)) : 'Firmware Architect';
+  if (title !== lastTitle) { document.title = title; lastTitle = title; }
 });
 
 if (!boot.fatal) {
   if (lock.otherActive()) store.ui = { ...store.ui, lockedOut: true };
   else play(false);
-  if (boot.notice) store.toast({ kind: 'warning', title: 'Save restored', text: boot.notice }, 15000);
-  if (!persistent) store.toast({ kind: 'warning', title: 'Progress is not saved', text: 'This browser blocks local storage. Use Settings to copy a save code.' }, 12000);
+  if (boot.notice) store.toast({ kind: 'warning', title: t.boot.restored, text: boot.notice }, 15000);
+  if (!persistent) store.toast({ kind: 'warning', title: t.boot.notSaved, text: t.boot.notSavedText }, 12000);
 }
 
 window.addEventListener('pagehide', () => {
@@ -114,4 +125,4 @@ render(
   document.getElementById('app')!,
 );
 
-registerServiceWorker(() => store.toast({ kind: 'info', title: 'Update installed', text: 'Reload the page to use the new version. Your progress is saved.' }, 20000));
+registerServiceWorker(() => store.toast({ kind: 'info', title: t.boot.update, text: t.boot.updateText }, 20000));

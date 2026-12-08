@@ -4,6 +4,7 @@
 import { RESOURCES, type Resource, type Snapshot, type Stats } from '../sim/model.ts';
 import { isDiscovered, snapshotOf, statsOf, storeCandidates, type Candidate } from './engine.ts';
 import type { GameState } from './state.ts';
+import { t } from '../../i18n/index.ts';
 
 export type Status = 'ok' | 'warn' | 'next' | 'bad';
 
@@ -15,9 +16,12 @@ export function statusOf(ratio: number, binding: boolean): Status {
   return 'ok';
 }
 
-export const RESOURCE_NAMES: Record<Resource, string> = {
-  cpu: 'CPU', memory: 'RAM', comms: 'Bus', power: 'Power', thermal: 'Temperature', membw: 'Memory bus', accel: 'Accelerators',
-};
+/** Resource names in the current language (a live view of the dictionary). */
+export const RESOURCE_NAMES: Record<Resource, string> = new Proxy({} as Record<Resource, string>, {
+  get: (_o, k) => t.res[k as Resource],
+  ownKeys: () => Object.keys(t.res),
+  getOwnPropertyDescriptor: (_o, k) => ({ enumerable: true, configurable: true, value: t.res[k as Resource] }),
+});
 
 export interface ResourceRow {
   key: Resource | 'flash' | 'reliability';
@@ -34,39 +38,39 @@ export function resourceRows(state: GameState, snap = snapshotOf(state), stats =
   const rows: ResourceRow[] = [];
   const binding = snap.binding;
   const ratioOf = (r: Resource) => (Number.isFinite(snap.caps[r]) && snap.caps[r] > 0 ? snap.demand / snap.caps[r] : 0);
-  rows.push({ key: 'cpu', name: 'CPU', ratio: ratioOf('cpu'), status: statusOf(ratioOf('cpu'), binding === 'cpu'), value: '', kind: 'ratio' });
+  rows.push({ key: 'cpu', name: t.res.cpu, ratio: ratioOf('cpu'), status: statusOf(ratioOf('cpu'), binding === 'cpu'), value: '', kind: 'ratio' });
   if (isDiscovered(state, 'memory')) {
     const r = snap.ramCapB > 0 ? snap.ramDemandB / snap.ramCapB : 0;
-    rows.push({ key: 'memory', name: 'RAM', ratio: r, status: statusOf(r, binding === 'memory'), value: '', kind: 'ratio' });
+    rows.push({ key: 'memory', name: t.res.memory, ratio: r, status: statusOf(r, binding === 'memory'), value: '', kind: 'ratio' });
   }
   if (isDiscovered(state, 'flash')) {
     const r = snap.flashCapKB > 0 ? snap.flashUsedKB / snap.flashCapKB : 0;
-    rows.push({ key: 'flash', name: 'Flash', ratio: r, status: statusOf(r, false), value: '', kind: 'ratio' });
+    rows.push({ key: 'flash', name: t.res.flash, ratio: r, status: statusOf(r, false), value: '', kind: 'ratio' });
   }
   if (isDiscovered(state, 'comms')) {
     const r = snap.linkBps > 0 ? (snap.demand * snap.bytesPerOp) / snap.linkBps : 0;
-    rows.push({ key: 'comms', name: 'Bus', ratio: r, status: statusOf(r, binding === 'comms'), value: '', kind: 'ratio' });
+    rows.push({ key: 'comms', name: t.res.comms, ratio: r, status: statusOf(r, binding === 'comms'), value: '', kind: 'ratio' });
   }
   if (isDiscovered(state, 'power')) {
     const r = snap.supplymW > 0 ? snap.powermW / snap.supplymW : 0;
     rows.push({
-      key: 'power', name: 'Power', ratio: r, status: statusOf(r, binding === 'power'), value: '', kind: 'ratio',
-      note: snap.limitReason === 'power' ? 'capping clock' : undefined,
+      key: 'power', name: t.res.power, ratio: r, status: statusOf(r, binding === 'power'), value: '', kind: 'ratio',
+      note: snap.limitReason === 'power' ? t.diag.cappingClock : undefined,
     });
   }
   if (isDiscovered(state, 'thermal')) {
     const amb = stats['th.ambientC'], max = stats['th.maxC'];
     const r = max > amb ? (snap.tempC - amb) / (max - amb) : 0;
     rows.push({
-      key: 'thermal', name: 'Temperature', ratio: r, status: statusOf(r, binding === 'thermal'), value: '', kind: 'temp',
-      note: snap.limitReason === 'thermal' ? 'throttling' : undefined,
+      key: 'thermal', name: t.res.thermal, ratio: r, status: statusOf(r, binding === 'thermal'), value: '', kind: 'temp',
+      note: snap.limitReason === 'thermal' ? t.diag.throttling : undefined,
     });
   }
-  if (isDiscovered(state, 'membw')) rows.push({ key: 'membw', name: 'Memory bus', ratio: ratioOf('membw'), status: statusOf(ratioOf('membw'), binding === 'membw'), value: '', kind: 'ratio' });
-  if (isDiscovered(state, 'accel')) rows.push({ key: 'accel', name: 'Accelerators', ratio: ratioOf('accel'), status: statusOf(ratioOf('accel'), binding === 'accel'), value: '', kind: 'ratio' });
+  if (isDiscovered(state, 'membw')) rows.push({ key: 'membw', name: t.res.membw, ratio: ratioOf('membw'), status: statusOf(ratioOf('membw'), binding === 'membw'), value: '', kind: 'ratio' });
+  if (isDiscovered(state, 'accel')) rows.push({ key: 'accel', name: t.res.accel, ratio: ratioOf('accel'), status: statusOf(ratioOf('accel'), binding === 'accel'), value: '', kind: 'ratio' });
   if (isDiscovered(state, 'reliability')) {
     const r = 1 - snap.reliability;
-    rows.push({ key: 'reliability', name: 'Reliability', ratio: snap.reliability, status: r > 0.1 ? 'next' : r > 0.03 ? 'warn' : 'ok', value: '', kind: 'pct' });
+    rows.push({ key: 'reliability', name: t.res.reliability, ratio: snap.reliability, status: r > 0.1 ? 'next' : r > 0.03 ? 'warn' : 'ok', value: '', kind: 'pct' });
   }
   return rows;
 }
@@ -77,7 +81,7 @@ export function resourceRows(state: GameState, snap = snapshotOf(state), stats =
 export interface LadderStep { key: Resource | 'demand'; name: string; ops: number; lost: number; binding: boolean }
 
 export function ladder(snap: Snapshot): LadderStep[] {
-  const steps: LadderStep[] = [{ key: 'demand', name: 'Demand', ops: snap.demand, lost: 0, binding: false }];
+  const steps: LadderStep[] = [{ key: 'demand', name: t.diag.demand, ops: snap.demand, lost: 0, binding: false }];
   const below = RESOURCES.filter((r) => snap.caps[r] < snap.demand).sort((a, b) => snap.caps[b] - snap.caps[a]);
   for (const r of below) {
     steps.push({ key: r, name: RESOURCE_NAMES[r], ops: snap.caps[r], lost: snap.lossOps[r] * snap.valuePerOp * snap.reliability, binding: r === snap.binding });
@@ -130,7 +134,7 @@ export function diagnose(state: GameState, snap = snapshotOf(state), stats = sta
   }
   return {
     resource: b,
-    title: `${RESOURCE_NAMES[b]} bottleneck`,
+    title: t.diag.title(RESOURCE_NAMES[b]),
     lossIncome,
     lossShare: snap.potential > 0 ? lossIncome / snap.potential : 0,
     totalLoss,
@@ -146,36 +150,29 @@ export function diagnose(state: GameState, snap = snapshotOf(state), stats = sta
 
 function summaryFor(b: Resource, s: Snapshot): string {
   const d = Math.round(s.demand).toLocaleString('en-US');
-  switch (b) {
-    case 'cpu': return `Your processor cannot keep up with ${d} samples per second.`;
-    case 'memory': return `There is not enough RAM to buffer ${d} samples per second in flight.`;
-    case 'comms': return `The link cannot carry the data of ${d} samples per second.`;
-    case 'power': return 'The power supply limits how fast the CPU may run.';
-    case 'thermal': return `The chip reached its temperature limit; the clock is throttled to ${s.fEffMHz.toFixed(0)} MHz.`;
-    case 'membw': return 'The memory bus cannot move data as fast as the cores consume it.';
-    case 'accel': return 'The accelerators are saturated.';
-  }
+  return t.diag.summary[b](d, s.fEffMHz.toFixed(0));
 }
 
 function whyFor(b: Resource, s: Snapshot, st: Stats): { why: WhyPart[]; note: string } {
+  const w = t.diag.why;
   switch (b) {
     case 'cpu': {
-      const t = s.cpuTime;
-      const total = t.compute + t.isr + t.copy + t.waitSensor + t.waitTx;
+      const ct = s.cpuTime;
+      const total = ct.compute + ct.isr + ct.copy + ct.waitSensor + ct.waitTx;
       const parts: WhyPart[] = [
-        { label: 'Compute', share: t.compute / total },
-        { label: 'Interrupts', share: t.isr / total },
-        { label: 'Copying', share: t.copy / total },
-        { label: 'ADC wait', share: t.waitSensor / total },
-        { label: 'Transmit wait', share: t.waitTx / total },
+        { label: w.compute, share: ct.compute / total },
+        { label: w.isr, share: ct.isr / total },
+        { label: w.copy, share: ct.copy / total },
+        { label: w.adc, share: ct.waitSensor / total },
+        { label: w.tx, share: ct.waitTx / total },
       ].filter((p) => p.share > 0.005);
-      const waits = (t.waitSensor + t.waitTx) / total;
+      const waits = (ct.waitSensor + ct.waitTx) / total;
       const biggest = parts.reduce((a, x) => (x.share > a.share ? x : a), parts[0]);
-      let note = `${Math.round(biggest.share * 100)} % of CPU time per sample goes to ${biggest.label.toLowerCase()}.`;
-      if (waits > 0.5) note += ' Waiting dominates: a faster clock barely helps.';
-      if (s.uSched < 0.95) note += ` Task switching leaves ${Math.round(s.uSched * 100)} % of the CPU usable.`;
-      if (s.nodes * s.cores > 1) note += ` Parallel efficiency is ${Math.round(s.parEff * 100)} %.`;
-      if (s.limitReason !== 'none') note += ` The ${s.limitReason} limit holds the clock at ${s.fEffMHz.toFixed(0)} of ${s.fNomMHz.toFixed(0)} MHz.`;
+      let note = t.diag.cpuShare(Math.round(biggest.share * 100), biggest.label);
+      if (waits > 0.5) note += t.diag.waits;
+      if (s.uSched < 0.95) note += t.diag.sched(Math.round(s.uSched * 100));
+      if (s.nodes * s.cores > 1) note += t.diag.par(Math.round(s.parEff * 100));
+      if (s.limitReason !== 'none') note += t.diag.limit(s.limitReason, s.fEffMHz.toFixed(0), s.fNomMHz.toFixed(0));
       return { why: parts, note };
     }
     case 'memory': {
@@ -183,48 +180,48 @@ function whyFor(b: Resource, s: Snapshot, st: Stats): { why: WhyPart[]; note: st
       const buffer = Math.max(0, s.ramDemandB - s.ramStaticB);
       const total = s.ramStaticB + buffer;
       return {
-        why: [{ label: 'Static data', share: s.ramStaticB / total }, { label: 'Buffers in flight', share: buffer / total }],
-        note: `Each sample per second needs ${(buffer / Math.max(perNode, 1e-9)).toFixed(1)} bytes of buffer. Static allocations use ${Math.round(s.ramStaticB / 1024 * 10) / 10} KB of ${Math.round(s.ramCapB / 1024)} KB.`,
+        why: [{ label: w.static, share: s.ramStaticB / total }, { label: w.buffers, share: buffer / total }],
+        note: t.diag.memory((buffer / Math.max(perNode, 1e-9)).toFixed(1), Math.round(s.ramStaticB / 1024 * 10) / 10, Math.round(s.ramCapB / 1024)),
       };
     }
     case 'comms': {
-      const link = st['net.mbps'] > 0 && s.linkBps >= (st['net.mbps'] * 1e6 / 8) * st['net.eff'] * 0.999 ? `a ${st['net.mbps'] >= 1000 ? `${st['net.mbps'] / 1000} Gbit/s` : `${st['net.mbps']} Mbit/s`} network`
-        : st['link.spiMbps'] > 0 && s.linkBps >= (st['link.spiMbps'] * 1e6 / 8) * 0.9 * 0.999 ? `SPI at ${st['link.spiMbps']} Mbit/s`
-          : `a UART at ${st['link.uartBaud'].toLocaleString('en-US')} baud`;
+      const link = st['net.mbps'] > 0 && s.linkBps >= (st['net.mbps'] * 1e6 / 8) * st['net.eff'] * 0.999 ? t.diag.linkNet(st['net.mbps'] >= 1000 ? `${st['net.mbps'] / 1000} Gbit/s` : `${st['net.mbps']} Mbit/s`)
+        : st['link.spiMbps'] > 0 && s.linkBps >= (st['link.spiMbps'] * 1e6 / 8) * 0.9 * 0.999 ? t.diag.linkSpi(st['link.spiMbps'])
+          : t.diag.linkUart(st['link.uartBaud'].toLocaleString('en-US'));
       const overhead = s.nodes > 1 ? s.bytesPerOp / st['wl.bytesPerOp'] - 1 : 0;
       return {
         why: overhead > 0
-          ? [{ label: 'Payload', share: 1 / (1 + overhead) }, { label: 'Coordination traffic', share: overhead / (1 + overhead) }]
-          : [{ label: 'Payload', share: 1 }],
-        note: `Every operation sends ${s.bytesPerOp.toFixed(1)} bytes over ${link}.`,
+          ? [{ label: w.payload, share: 1 / (1 + overhead) }, { label: w.coord, share: overhead / (1 + overhead) }]
+          : [{ label: w.payload, share: 1 }],
+        note: t.diag.comms(s.bytesPerOp.toFixed(1), link),
       };
     }
     case 'power': {
       const cpu = Math.max(0, s.powermW - s.fixedmW);
       return {
-        why: [{ label: 'CPU (dynamic)', share: cpu / s.powermW }, { label: 'Peripherals and sensors', share: s.fixedmW / s.powermW }],
-        note: `The system draws ${Math.round(s.powermW)} of ${Math.round(s.supplymW)} mW. The clock may not exceed ${s.fEffMHz.toFixed(0)} MHz.`,
+        why: [{ label: w.cpuDyn, share: cpu / s.powermW }, { label: w.periph, share: s.fixedmW / s.powermW }],
+        note: t.diag.power(Math.round(s.powermW), Math.round(s.supplymW), s.fEffMHz.toFixed(0)),
       };
     }
     case 'thermal': {
       const cpu = Math.max(0, s.nodePowermW - s.nodeFixedmW);
       return {
-        why: [{ label: 'CPU heat', share: cpu / s.nodePowermW }, { label: 'Peripheral heat', share: s.nodeFixedmW / s.nodePowermW }],
-        note: `${s.tempC.toFixed(0)} °C at ${st['th.rth'].toFixed(st['th.rth'] < 10 ? 1 : 0)} °C/W. ${st['pwr.sleep'] >= 1 ? 'The CPU sleeps when idle.' : 'The CPU never sleeps: idle time still heats the chip.'}`,
+        why: [{ label: w.cpuHeat, share: cpu / s.nodePowermW }, { label: w.periphHeat, share: s.nodeFixedmW / s.nodePowermW }],
+        note: t.diag.thermal(s.tempC.toFixed(0), st['th.rth'].toFixed(st['th.rth'] < 10 ? 1 : 0), st['pwr.sleep'] >= 1),
       };
     }
     case 'membw': {
       return {
-        why: [{ label: 'Memory traffic', share: 1 }],
-        note: `Each operation moves ${Math.round(s.memTrafficB).toLocaleString('en-US')} bytes through main memory at ${(s.memBwBps / 1e9).toFixed(1)} GB/s per node.`,
+        why: [{ label: w.memTraffic, share: 1 }],
+        note: t.diag.membw(Math.round(s.memTrafficB).toLocaleString('en-US'), (s.memBwBps / 1e9).toFixed(1)),
       };
     }
     case 'accel': {
       const dsp = Number.isFinite(s.capDsp) ? s.capDsp : Infinity;
       const npu = Number.isFinite(s.capNpu) ? s.capNpu : Infinity;
       return {
-        why: [{ label: npu < dsp ? 'NPU saturated' : 'DSP saturated', share: 1 }],
-        note: npu < dsp ? 'Neural-network work per operation exceeds the NPU capacity.' : 'Signal-processing work per operation exceeds the DSP capacity.',
+        why: [{ label: npu < dsp ? w.npu : w.dsp, share: 1 }],
+        note: npu < dsp ? t.diag.npu : t.diag.dsp,
       };
     }
   }
@@ -232,8 +229,7 @@ function whyFor(b: Resource, s: Snapshot, st: Stats): { why: WhyPart[]; note: st
 
 /** "Bus and CPU" for the constraints stacked behind the binding one. */
 export function namesOf(rs: Resource[]): string {
-  const n = rs.map((r) => RESOURCE_NAMES[r]);
-  return n.length <= 1 ? (n[0] ?? '') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+  return t.list(rs.map((r) => RESOURCE_NAMES[r]));
 }
 
 /** Upgrades that raise the binding capacity and income: the "Fixes bottleneck" lane. */

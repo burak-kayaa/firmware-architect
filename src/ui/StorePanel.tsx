@@ -16,11 +16,8 @@ import { useGame } from '../app/store.ts';
 import type { GameState } from '../core/game/state.ts';
 import { CATEGORY_COLOR, CATEGORY_ICON, Icon } from './icons.tsx';
 import { n, payback, rate, readyIn } from './helpers.ts';
-
-const CATEGORY_LABEL: Record<Category, string> = {
-  workload: 'Workload', processing: 'Processing', firmware: 'Firmware', memory: 'Memory', communication: 'Communication',
-  energy: 'Energy', cooling: 'Cooling', reliability: 'Reliability', acceleration: 'Acceleration', automation: 'Automation',
-};
+import { t } from '../i18n/index.ts';
+import { BoardPeek } from './BoardPeek.tsx';
 
 export function StorePanel() {
   const store = useGame();
@@ -31,15 +28,16 @@ export function StorePanel() {
   const availableResearch = researchOpen ? RESEARCH.filter((r) => researchAvailable(s, r) && canStartResearch(s, r.id) === null).length : 0;
   return (
     <div class="column col-store">
+      <BoardPeek />
       <section class="panel">
         <div class="tabs" role="tablist">
-          <button class="tab" role="tab" aria-selected={tab === 'upgrades'} onClick={() => store.setUi({ storeTab: 'upgrades' })}>Upgrades</button>
+          <button class="tab" role="tab" aria-selected={tab === 'upgrades'} onClick={() => store.setUi({ storeTab: 'upgrades' })}>{t.store.upgrades}</button>
           {researchOpen && (
             <button class="tab" role="tab" aria-selected={tab === 'research'} onClick={() => store.setUi({ storeTab: 'research' })}>
-              Research {availableResearch > 0 && <span class="count hot num">{availableResearch}</span>}
+              {t.store.research} {availableResearch > 0 && <span class="count hot num">{availableResearch}</span>}
             </button>
           )}
-          {autoOpen && <button class="tab" role="tab" aria-selected={tab === 'automation'} onClick={() => store.setUi({ storeTab: 'automation' })}>Automation</button>}
+          {autoOpen && <button class="tab" role="tab" aria-selected={tab === 'automation'} onClick={() => store.setUi({ storeTab: 'automation' })}>{t.store.automation}</button>}
         </div>
         {tab === 'upgrades' || (!researchOpen && tab === 'research') || (!autoOpen && tab === 'automation') ? <Upgrades />
           : tab === 'research' ? <Research /> : <Automation />}
@@ -75,19 +73,19 @@ function Upgrades() {
     <>
       {fixes.length > 0 && snap.binding && (
         <div class="lane">
-          <p class="lane-title"><Icon name="ok" /> Fixes the {RESOURCE_NAMES[snap.binding]} bottleneck</p>
+          <p class="lane-title"><Icon name="ok" /> {t.store.fixesLane(RESOURCE_NAMES[snap.binding])}</p>
           <div class="cards">{fixes.map((c) => <UpgradeCard key={c.def.id} c={c} fix recommended={rec === c.def.id} />)}</div>
         </div>
       )}
-      <div class="seg" role="group" aria-label="Upgrade type">
-        <button aria-pressed={kind === 'production'} onClick={() => store.setUi({ storeKind: 'production' })}>Production <span class="muted num">{prodCount}</span></button>
-        <button aria-pressed={kind === 'infrastructure'} onClick={() => store.setUi({ storeKind: 'infrastructure' })}>Infrastructure <span class="muted num">{infraCount}</span></button>
+      <div class="seg" role="group" aria-label={t.store.typeAria}>
+        <button aria-pressed={kind === 'production'} onClick={() => store.setUi({ storeKind: 'production' })}>{t.store.production} <span class="muted num">{prodCount}</span></button>
+        <button aria-pressed={kind === 'infrastructure'} onClick={() => store.setUi({ storeKind: 'infrastructure' })}>{t.store.infrastructure} <span class="muted num">{infraCount}</span></button>
       </div>
       {kind === 'infrastructure' && cats.length > 1 && (
-        <div class="chips" role="group" aria-label="Category">
-          <button class="chip" aria-pressed={cat === 'all'} onClick={() => store.setUi({ category: 'all' })}>All</button>
+        <div class="chips" role="group" aria-label={t.store.categoryAria}>
+          <button class="chip" aria-pressed={cat === 'all'} onClick={() => store.setUi({ category: 'all' })}>{t.store.all}</button>
           {cats.map((c) => (
-            <button key={c} class="chip" aria-pressed={cat === c} onClick={() => store.setUi({ category: c })}>{CATEGORY_LABEL[c]}</button>
+            <button key={c} class="chip" aria-pressed={cat === c} onClick={() => store.setUi({ category: c })}>{t.categories[c as Category]}</button>
           ))}
         </div>
       )}
@@ -96,14 +94,14 @@ function Upgrades() {
         {list.length === 0 && (
           <p class="empty">
             {kind === 'production'
-              ? 'Every workload upgrade is installed for now. Infrastructure and research open more.'
-              : 'Nothing here right now. New hardware appears as your system grows.'}
+              ? t.store.emptyProduction
+              : t.store.emptyInfra}
           </p>
         )}
       </div>
       {installed.length > 0 && (
         <details class="installed">
-          <summary>Fully installed ({installed.length})</summary>
+          <summary>{t.store.fullyInstalled(installed.length)}</summary>
           <ul>{installed.map((d) => <li key={d.id}>{d.name}{d.levelNames ? `: ${d.levelNames[(s.levels[d.id] ?? 1) - 1]}` : ''}</li>)}</ul>
         </details>
       )}
@@ -129,7 +127,7 @@ function UpgradeCard({ c, fix = false, recommended = false }: { c: Candidate; fi
   const loss = c.delta < -1e-9 * Math.max(1, snap.income);
   const next = c.level + 1;
   const max = maxLevelOf(def, statsOf(s));
-  const levelText = def.levelNames ? def.levelNames[c.level] : max > 1 ? `Level ${next} of ${max}` : '';
+  const levelText = def.levelNames ? def.levelNames[c.level] : max > 1 ? t.store.level(next, max) : '';
   const effects = effectLines(s, c);
   const wait = c.error === 'funds' ? readyIn(s, c.cost, snap.income) : null;
   const entry = entryForUpgrade(def.id);
@@ -151,9 +149,9 @@ function UpgradeCard({ c, fix = false, recommended = false }: { c: Candidate; fi
       <p class="card-desc">{def.desc}</p>
       {(fix || recommended || loss || gated) && (
         <div class="badges">
-          {recommended && <span class="badge badge-rec"><Icon name="star" size={14} /> Recommended</span>}
-          {fix && <span class="badge badge-fix">Fixes bottleneck</span>}
-          {loss && <span class="badge badge-loss">Lowers income</span>}
+          {recommended && <span class="badge badge-rec"><Icon name="star" size={14} /> {t.store.recommended}</span>}
+          {fix && <span class="badge badge-fix">{t.store.fixes}</span>}
+          {loss && <span class="badge badge-loss">{t.store.lowers}</span>}
         </div>
       )}
       {!locked && effects.length > 0 && (
@@ -168,18 +166,18 @@ function UpgradeCard({ c, fix = false, recommended = false }: { c: Candidate; fi
           <span class={`cost num ${c.error === 'funds' ? 'short' : ''}`}>{n(s, c.cost)}</span>
           <span class="cost-meta">
             <br />
-            {c.delta > 0 ? `pays back in ${payback(s, c.cost, c.delta)}` : c.delta < 0 ? 'income goes down' : 'no income change now'}
-            {wait ? `, ready in ${wait}` : ''}
+            {c.delta > 0 ? t.store.paysBack(payback(s, c.cost, c.delta)) : c.delta < 0 ? t.store.incomeDown : t.store.noChange}
+            {wait ? t.store.readyIn(wait) : ''}
           </span>
         </span>
-        {entry && <button class="btn btn-quiet btn-small" onClick={() => store.setUi({ modal: { kind: 'encyclopedia', entry: entry.id } })} title={`About ${entry.title}`}>Learn</button>}
+        {entry && <button class="btn btn-quiet btn-small" onClick={() => store.setUi({ modal: { kind: 'encyclopedia', entry: entry.id } })} title={t.store.about(entry.title)}>{t.store.learn}</button>}
         <button
           class={`btn ${c.error === null ? 'btn-primary' : ''}`}
           disabled={c.error !== null}
           onClick={() => store.actions.install(def.id)}
           onKeyDown={(e) => { if (e.key === 'Enter') e.stopPropagation(); }}
         >
-          Install
+          {t.store.install}
         </button>
       </div>
     </article>
@@ -190,26 +188,27 @@ function UpgradeCard({ c, fix = false, recommended = false }: { c: Candidate; fi
 function effectLines(s: GameState, c: Candidate): [string, string, string][] {
   const out: [string, string, string][] = [];
   const b = c.before, a = c.after;
+  const fx = t.store.fx;
   if (Math.abs(a.income - b.income) > 1e-9 * Math.max(1, b.income)) {
-    out.push(['Income', `${rate(s, b.income)} → ${rate(s, a.income)} (${fmtDeltaPct(b.income, a.income)})`, a.income > b.income ? 'up' : 'down']);
+    out.push([fx.income, `${rate(s, b.income)} → ${rate(s, a.income)} (${fmtDeltaPct(b.income, a.income)})`, a.income > b.income ? 'up' : 'down']);
   }
   if (a.binding !== b.binding) {
-    out.push(['Bottleneck', `${b.binding ? RESOURCE_NAMES[b.binding] : 'None'} → ${a.binding ? RESOURCE_NAMES[a.binding] : 'None'}`, a.binding === null ? 'up' : '']);
+    out.push([fx.bottleneck, `${b.binding ? RESOURCE_NAMES[b.binding] : fx.none} → ${a.binding ? RESOURCE_NAMES[a.binding] : fx.none}`, a.binding === null ? 'up' : '']);
   }
-  if (a.demand !== b.demand) out.push(['Demand', `${n(s, b.demand)} → ${n(s, a.demand)} ops/s`, '']);
-  if (a.valuePerOp !== b.valuePerOp) out.push(['Value per op', `${n(s, b.valuePerOp)} → ${n(s, a.valuePerOp)}`, a.valuePerOp > b.valuePerOp ? 'up' : 'down']);
+  if (a.demand !== b.demand) out.push([fx.demand, `${n(s, b.demand)} → ${n(s, a.demand)} ${t.units.ops}`, '']);
+  if (a.valuePerOp !== b.valuePerOp) out.push([fx.value, `${n(s, b.valuePerOp)} → ${n(s, a.valuePerOp)}`, a.valuePerOp > b.valuePerOp ? 'up' : 'down']);
   const moved = RESOURCES
     .filter((r) => Number.isFinite(b.caps[r]) && Number.isFinite(a.caps[r]) && Math.abs(a.caps[r] / b.caps[r] - 1) > 0.01)
     .sort((x, y) => Math.abs(Math.log(a.caps[y] / b.caps[y])) - Math.abs(Math.log(a.caps[x] / b.caps[x])))
     .slice(0, 2);
   for (const r of moved as Resource[]) {
     const ratio = a.caps[r] / b.caps[r];
-    out.push([`${RESOURCE_NAMES[r]} capacity`, `×${ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(2)}`, ratio > 1 ? 'up' : 'down']);
+    out.push([fx.capacity(RESOURCE_NAMES[r]), `×${ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(2)}`, ratio > 1 ? 'up' : 'down']);
   }
   if (a.reliability !== b.reliability && Math.abs(a.reliability - b.reliability) > 0.0005) {
-    out.push(['Reliability', `${fmtPct(b.reliability, 1)} → ${fmtPct(a.reliability, 1)}`, a.reliability > b.reliability ? 'up' : 'down']);
+    out.push([fx.reliability, `${fmtPct(b.reliability, 1)} → ${fmtPct(a.reliability, 1)}`, a.reliability > b.reliability ? 'up' : 'down']);
   }
-  if (a.offlineEff !== b.offlineEff) out.push(['Offline efficiency', `${fmtPct(b.offlineEff)} → ${fmtPct(a.offlineEff)}`, 'up']);
+  if (a.offlineEff !== b.offlineEff) out.push([fx.offline, `${fmtPct(b.offlineEff)} → ${fmtPct(a.offlineEff)}`, 'up']);
   return out.slice(0, 5);
 }
 
@@ -227,9 +226,9 @@ function Research() {
   return (
     <>
       <div class="rs-head">
-        <span>Slots <b class="num">{s.research.active.length}/{slots}</b></span>
-        <span>Speed <b class="num">×{researchSpeed(s).toFixed(2).replace(/\.?0+$/, '')}</b></span>
-        <span>Completed <b class="num">{done.length}/{RESEARCH.length}</b></span>
+        <span>{t.store.slots} <b class="num">{s.research.active.length}/{slots}</b></span>
+        <span>{t.store.speed} <b class="num">×{researchSpeed(s).toFixed(2).replace(/\.?0+$/, '')}</b></span>
+        <span>{t.store.completed} <b class="num">{done.length}/{RESEARCH.length}</b></span>
       </div>
       <div class="cards">
         {s.research.active.map((a) => {
@@ -237,20 +236,20 @@ function Research() {
           if (!r) return null;
           return (
             <article class="card rs-card" key={a.id}>
-              <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{r.branch}</span></div>
+              <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
               <p class="card-desc">{r.desc}</p>
               <span class="bar progress"><span class="bar-fill" style={{ width: `${(a.progress / r.duration) * 100}%` }} /></span>
-              <p class="cost-meta" style="margin-top:6px">{fmtDuration((r.duration - a.progress) / speed)} left</p>
+              <p class="cost-meta" style="margin-top:6px">{t.store.left(fmtDuration((r.duration - a.progress) / speed))}</p>
             </article>
           );
         })}
         {available.map((r) => <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} />)}
         {locked.map((r) => <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} locked />)}
-        {visible.length === 0 && s.research.active.length === 0 && <p class="empty">Every research project of this era is complete. The next era brings new ones.</p>}
+        {visible.length === 0 && s.research.active.length === 0 && <p class="empty">{t.store.researchEmpty}</p>}
       </div>
       {done.length > 0 && (
         <details class="installed">
-          <summary>Completed ({done.length})</summary>
+          <summary>{t.store.completedList(done.length)}</summary>
           <ul>{done.map((r) => <li key={r.id}>{r.name}</li>)}</ul>
         </details>
       )}
@@ -270,16 +269,16 @@ function ResearchCard({ r, income, speed, locked = false }: { r: ResearchDef; in
   const wait = readyIn(s, r.cost, income);
   return (
     <article class={`card rs-card ${locked ? 'is-locked' : ''}`}>
-      <div class="card-head"><Icon name={locked ? 'lock' : 'flask'} class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{r.branch}</span></div>
+      <div class="card-head"><Icon name={locked ? 'lock' : 'flask'} class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
       <p class="card-desc">{r.desc}</p>
-      {unlocks.length > 0 && <p class="unlocks">Unlocks <b>{unlocks.join(', ')}</b></p>}
-      {locked && missing.length > 0 && <p class="blocker"><Icon name="lock" /> <span>Requires {missing.join(' and ')}.</span></p>}
+      {unlocks.length > 0 && <p class="unlocks">{t.store.unlocks} <b>{unlocks.join(', ')}</b></p>}
+      {locked && missing.length > 0 && <p class="blocker"><Icon name="lock" /> <span>{t.store.requires(missing)}</span></p>}
       <div class="card-foot">
         <span>
           <span class={`cost num ${err === 'funds' ? 'short' : ''}`}>{n(s, r.cost)}</span>
-          <span class="cost-meta"><br />takes {fmtDuration(r.duration / speed)}{err === 'funds' && wait ? `, ready in ${wait}` : ''}{err === 'slots' ? ', all slots busy' : ''}</span>
+          <span class="cost-meta"><br />{t.store.takes(fmtDuration(r.duration / speed))}{err === 'funds' && wait ? t.store.readyIn(wait) : ''}{err === 'slots' ? t.store.slotsBusy : ''}</span>
         </span>
-        <button class={`btn ${err === null ? 'btn-primary' : ''}`} disabled={err !== null} onClick={() => store.actions.research(r.id)}>Start research</button>
+        <button class={`btn ${err === null ? 'btn-primary' : ''}`} disabled={err !== null} onClick={() => store.actions.research(r.id)}>{t.store.startResearch}</button>
       </div>
     </article>
   );
@@ -290,33 +289,35 @@ function Automation() {
   const store = useGame();
   const s = store.state;
   const st = statsOf(s);
+  const R = t.store.autoRows;
+  const row = (id: string) => ({ name: R[id][0], desc: R[id][1] });
   const rows: { key: 'autoProd' | 'autoInfra' | 'autoResearch' | null; owned: boolean; name: string; desc: string; upgrade: string }[] = [
-    { key: null, owned: st['auto.advisor'] >= 1, name: 'Bottleneck Analyzer', desc: 'Marks the upgrade with the fastest payback as Recommended and adds payback times to the diagnostics.', upgrade: 'bottleneck_analyzer' },
-    { key: 'autoProd', owned: st['auto.buyProd'] >= 1, name: 'Workload auto-buyer', desc: 'Installs workload upgrades that raise income, best payback first.', upgrade: 'auto_buyer_prod' },
-    { key: 'autoInfra', owned: st['auto.buyInfra'] >= 1, name: 'Infrastructure auto-buyer', desc: 'Installs infrastructure that raises the capacity of the current bottleneck.', upgrade: 'auto_buyer_infra' },
-    { key: 'autoResearch', owned: st['auto.research'] >= 1, name: 'Research queue', desc: 'Starts the cheapest available research whenever a slot is free.', upgrade: 'research_queue' },
-    { key: null, owned: st['auto.faultRecovery'] >= 1, name: 'Automatic fault recovery', desc: 'Fixes system events five seconds after they appear.', upgrade: 'auto_fault_recovery' },
+    { key: null, owned: st['auto.advisor'] >= 1, ...row('advisor'), upgrade: 'bottleneck_analyzer' },
+    { key: 'autoProd', owned: st['auto.buyProd'] >= 1, ...row('prod'), upgrade: 'auto_buyer_prod' },
+    { key: 'autoInfra', owned: st['auto.buyInfra'] >= 1, ...row('infra'), upgrade: 'auto_buyer_infra' },
+    { key: 'autoResearch', owned: st['auto.research'] >= 1, ...row('research'), upgrade: 'research_queue' },
+    { key: null, owned: st['auto.faultRecovery'] >= 1, ...row('faults'), upgrade: 'auto_fault_recovery' },
   ];
   return (
     <div class="panel-body" style="padding-top:8px">
       {rows.map((r) => (
-        <div class="auto-row" key={r.name}>
+        <div class="auto-row" key={r.upgrade}>
           <span class="auto-name">{r.name}</span>
           {r.key ? (
             <button
               class="switch" role="switch" aria-checked={r.owned && s.settings[r.key]} disabled={!r.owned} aria-label={r.name}
               onClick={() => store.actions.settings({ [r.key!]: !s.settings[r.key!] })}
             />
-          ) : <span class={r.owned ? 'up' : 'muted'} style="font-size:12px">{r.owned ? 'Active' : 'Not installed'}</span>}
-          <span class="auto-desc">{r.desc}{!r.owned ? ` Install ${UPGRADE_BY_ID[r.upgrade].name} to use it.` : ''}</span>
+          ) : <span class={r.owned ? 'up' : 'muted'} style="font-size:12px">{r.owned ? t.store.active : t.store.notInstalled}</span>}
+          <span class="auto-desc">{r.desc}{!r.owned ? t.store.installToUse(UPGRADE_BY_ID[r.upgrade].name) : ''}</span>
         </div>
       ))}
       <div class="auto-row">
-        <label class="auto-name" for="spend">Spending limit</label>
-        <span class="num">{Math.round(s.settings.autoSpend * 100)}%</span>
+        <label class="auto-name" for="spend">{t.store.spendLimit}</label>
+        <span class="num">{t.percent(String(Math.round(s.settings.autoSpend * 100)))}</span>
         <input id="spend" class="slider" type="range" min="0" max="100" step="5" value={Math.round(s.settings.autoSpend * 100)}
           onInput={(e) => store.actions.settings({ autoSpend: Number((e.target as HTMLInputElement).value) / 100 })} style="grid-column:1/-1" />
-        <span class="auto-desc">Automation spends at most this share of your current credits on a single purchase or research project.</span>
+        <span class="auto-desc">{t.store.spendHelp}</span>
       </div>
     </div>
   );

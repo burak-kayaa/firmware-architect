@@ -11,7 +11,9 @@ import {
   RESOURCES, computeStats, costOf, evaluate, isRetired, maxLevelOf, modsAt, reqsFor, violations,
   type Category, type Levels, type Mod, type Resource, type Snapshot, type Stats, type UpgradeDef, type Violation,
 } from '../sim/model.ts';
-import { addLog, newGame, type GameState } from './state.ts';
+import { newGame, type GameState } from './state.ts';
+import { log } from '../../i18n/log.ts';
+import { en } from '../../i18n/en.ts';
 
 // ---------------------------------------------------------------------------
 // Stats & snapshots (memoised by configuration)
@@ -110,9 +112,7 @@ export function startResearch(state: GameState, id: string): ResearchError | nul
 export function completeResearch(state: GameState, id: string): void {
   state.research.active = state.research.active.filter((a) => a.id !== id);
   if (!state.research.done.includes(id)) state.research.done.push(id);
-  const r = RESEARCH_BY_ID[id];
-  const unlocked = CATALOGUE.filter((d) => d.research === id).map((d) => d.name);
-  addLog(state, 'research', `Research complete: ${r?.name ?? id}${unlocked.length ? ` (unlocks ${unlocked.join(', ')})` : ''}`);
+  log(state, 'research', { k: 'research', id });
 }
 
 // ---------------------------------------------------------------------------
@@ -235,20 +235,18 @@ export function buy(state: GameState, id: string): PurchaseResult {
   }
   if (after.era > eraBefore) {
     state.stats.eraReachedAt[String(after.era)] = state.stats.gameTime;
-    addLog(state, 'era', `Era ${after.era}: ${ERA_NAMES[after.era] ?? ''}`);
+    log(state, 'era', { k: 'era', era: after.era });
   }
   if (state.completedAt === null && statsOf(state)['sys.complete'] >= 1) {
     state.completedAt = state.stats.gameTime;
-    addLog(state, 'era', 'Custom silicon taped out: the system is complete.');
+    log(state, 'era', { k: 'complete' });
   }
   updateDiscovery(state, after, statsOf(state));
   return { ok: true, cost, before, after };
 }
 
-export const ERA_NAMES: Record<number, string> = {
-  1: 'Bare Metal', 2: 'Advanced Microcontroller', 3: 'Real-time Systems',
-  4: 'Distributed Embedded Systems', 5: 'High-performance Embedded Computing', 6: 'Intelligent Embedded Systems',
-};
+/** English era names (tools and tests); the UI reads the current language from `t.eras`. */
+export const ERA_NAMES: Record<number, string> = en.eras;
 
 // ---------------------------------------------------------------------------
 // Manual operation (USER button)
@@ -345,7 +343,7 @@ export function prestige(state: GameState, now: number): number {
   };
   Object.assign(state, newGame(now, state.events.seed), carry);
   applyGenerationStart(state);
-  addLog(state, 'era', `Generation ${state.prestige.generation}: the system is rebuilt on new silicon (+${gained} AP)`);
+  log(state, 'era', { k: 'generation', gen: state.prestige.generation, ap: gained });
   return gained;
 }
 
