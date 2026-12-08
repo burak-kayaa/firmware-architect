@@ -192,8 +192,9 @@ Gelir düşüren kart (simülasyondaki S8 anı):
 
 ### G.3.3 Sıralama ve filtreleme
 
-Varsayılan: **Production | Infrastructure** sekmeleri, Infrastructure içinde kategori filtreleri. Üstte, aktif
-darboğaz varken "⚡ Fixes bottleneck (n)" şeridi durur. İsteğe bağlı sıralama: kategori / maliyet / payback.
+Varsayılan: **Production | Infrastructure** sekmeleri, Infrastructure içinde kategori filtreleri. Kartlar **katalog
+sırasında sabit** durur, satın alınca veya alınabilir olunca yer değiştirmez (D-044). Aktif darboğazı çözen en iyi
+üç kart yerinde "⚡ Darboğazı çözer: X" rozetiyle işaretlenir; ayrı bir şerit yoktur.
 
 ---
 

@@ -107,7 +107,6 @@ export const tr: Dict = {
     fullyInstalled: (n: number) => `Tamamen kurulu (${n})`,
     level: (next: number, max: number) => `Seviye ${next}/${max}`,
     recommended: 'Önerilen',
-    fixes: 'Darboğazı çözer',
     lowers: 'Geliri düşürür',
     paysBack: (t: string) => `amorti süresi ${t}`,
     incomeDown: 'gelir düşer',

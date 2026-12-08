@@ -266,10 +266,6 @@ button:disabled { cursor: default; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px 0; }
 .chip { background: transparent; border: 1px solid var(--edge-soft); border-radius: 12px; padding: 2px 9px; font-size: 12px; color: var(--text-2); }
 .chip[aria-pressed='true'] { border-color: var(--copper-hi); color: var(--text); }
-.lane { margin: 10px 12px 0; padding: 8px; border: 1px solid rgb(61 220 132 / 0.35); border-radius: var(--radius); background: rgb(61 220 132 / 0.04); }
-.lane-title { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ok); margin: 0 0 6px; font-weight: 500; }
-.cards { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; }
-.lane .cards { padding: 0; }
 .card {
   position: relative;
   padding: 10px 11px 9px; border-radius: var(--radius);

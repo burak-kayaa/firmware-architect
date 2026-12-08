@@ -62,21 +62,15 @@ function Upgrades() {
   const fixes = all.filter((c) => fixesBottleneck(snap, c) && (c.error === null || c.error === 'funds'))
     .sort((a, b) => a.cost / a.delta - b.cost / b.delta).slice(0, 3);
   const fixIds = new Set(fixes.map((c) => c.def.id));
+  // Catalogue order, never re-sorted: a card keeps its place when it is bought or becomes affordable.
+  // Bottleneck fixers are marked in place with a badge instead of being pulled into a separate lane.
   const list = all
     .filter(inKind)
-    .filter((c) => kind === 'production' || cat === 'all' || c.def.category === cat)
-    .filter((c) => !fixIds.has(c.def.id))
-    .sort((a, b) => rank(a) - rank(b) || a.cost - b.cost);
+    .filter((c) => kind === 'production' || cat === 'all' || c.def.category === cat);
   const installed = CATALOGUE.filter((d) => (s.levels[d.id] ?? 0) > 0 && (s.levels[d.id] ?? 0) >= maxLevelOf(d, statsOf(s)) && upgradeVisible(s, d));
 
   return (
     <>
-      {fixes.length > 0 && snap.binding && (
-        <div class="lane">
-          <p class="lane-title"><Icon name="ok" /> {t.store.fixesLane(RESOURCE_NAMES[snap.binding])}</p>
-          <div class="cards">{fixes.map((c) => <UpgradeCard key={c.def.id} c={c} fix recommended={rec === c.def.id} />)}</div>
-        </div>
-      )}
       <div class="seg" role="group" aria-label={t.store.typeAria}>
         <button aria-pressed={kind === 'production'} onClick={() => store.setUi({ storeKind: 'production' })}>{t.store.production} <span class="muted num">{prodCount}</span></button>
         <button aria-pressed={kind === 'infrastructure'} onClick={() => store.setUi({ storeKind: 'infrastructure' })}>{t.store.infrastructure} <span class="muted num">{infraCount}</span></button>
@@ -90,7 +84,7 @@ function Upgrades() {
         </div>
       )}
       <div class="cards">
-        {list.map((c) => <UpgradeCard key={c.def.id} c={c} recommended={rec === c.def.id} />)}
+        {list.map((c) => <UpgradeCard key={c.def.id} c={c} fix={fixIds.has(c.def.id) ? snap.binding : null} recommended={rec === c.def.id} />)}
         {list.length === 0 && (
           <p class="empty">
             {kind === 'production'
@@ -109,15 +103,7 @@ function Upgrades() {
   );
 }
 
-/** Store order: affordable first, then waiting for funds, then gated, then locked. */
-function rank(c: Candidate): number {
-  if (c.error === null) return 0;
-  if (c.error === 'funds') return 1;
-  if (c.error.startsWith('blocked')) return 2;
-  return 3;
-}
-
-function UpgradeCard({ c, fix = false, recommended = false }: { c: Candidate; fix?: boolean; recommended?: boolean }) {
+function UpgradeCard({ c, fix = null, recommended = false }: { c: Candidate; fix?: Resource | null; recommended?: boolean }) {
   const store = useGame();
   const s = store.state;
   const def = c.def;
@@ -150,7 +136,7 @@ function UpgradeCard({ c, fix = false, recommended = false }: { c: Candidate; fi
       {(fix || recommended || loss || gated) && (
         <div class="badges">
           {recommended && <span class="badge badge-rec"><Icon name="star" size={14} /> {t.store.recommended}</span>}
-          {fix && <span class="badge badge-fix">{t.store.fixes}</span>}
+          {fix && <span class="badge badge-fix">{t.store.fixesLane(RESOURCE_NAMES[fix])}</span>}
           {loss && <span class="badge badge-loss">{t.store.lowers}</span>}
         </div>
       )}
@@ -219,9 +205,9 @@ function Research() {
   const snap = snapshotOf(s);
   const speed = researchSpeed(s) * s.settings.speed;
   const slots = researchSlots(s);
-  const visible = RESEARCH.filter((r) => researchVisible(s, r) && !researchDone(s, r.id) && !s.research.active.some((a) => a.id === r.id));
-  const available = visible.filter((r) => researchAvailable(s, r)).sort((a, b) => a.cost - b.cost);
-  const locked = visible.filter((r) => !researchAvailable(s, r));
+  // Definition order, never re-sorted: a project keeps its place when it unlocks, starts or becomes affordable.
+  const activeOf = (id: string) => s.research.active.find((a) => a.id === id);
+  const list = RESEARCH.filter((r) => activeOf(r.id) || (researchVisible(s, r) && !researchDone(s, r.id)));
   const done = s.research.done.map((id) => RESEARCH_BY_ID[id]).filter(Boolean);
   return (
     <>
@@ -231,11 +217,11 @@ function Research() {
         <span>{t.store.completed} <b class="num">{done.length}/{RESEARCH.length}</b></span>
       </div>
       <div class="cards">
-        {s.research.active.map((a) => {
-          const r = RESEARCH_BY_ID[a.id];
-          if (!r) return null;
+        {list.map((r) => {
+          const a = activeOf(r.id);
+          if (!a) return <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} locked={!researchAvailable(s, r)} />;
           return (
-            <article class="card rs-card" key={a.id}>
+            <article class="card rs-card" key={r.id}>
               <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
               <p class="card-desc">{r.desc}</p>
               <span class="bar progress"><span class="bar-fill" style={{ width: `${(a.progress / r.duration) * 100}%` }} /></span>
@@ -243,9 +229,7 @@ function Research() {
             </article>
           );
         })}
-        {available.map((r) => <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} />)}
-        {locked.map((r) => <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} locked />)}
-        {visible.length === 0 && s.research.active.length === 0 && <p class="empty">{t.store.researchEmpty}</p>}
+        {list.length === 0 && <p class="empty">{t.store.researchEmpty}</p>}
       </div>
       {done.length > 0 && (
         <details class="installed">

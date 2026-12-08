@@ -106,7 +106,6 @@ export const en = {
     fullyInstalled: (n: number) => `Fully installed (${n})`,
     level: (next: number, max: number) => `Level ${next} of ${max}`,
     recommended: 'Recommended',
-    fixes: 'Fixes bottleneck',
     lowers: 'Lowers income',
     paysBack: (t: string) => `pays back in ${t}`,
     incomeDown: 'income goes down',
