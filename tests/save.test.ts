@@ -251,3 +251,27 @@ describe('offline progress', () => {
     expect(s.pendingOffline).toBeNull();
   });
 });
+
+describe('pause and offline progress', () => {
+  it('a paused game earns nothing while away and moves its clock forward', () => {
+    const s = midGame();
+    s.time.lastSaved = T0;
+    s.settings.paused = true;
+    const credits = s.credits;
+    expect(applyOffline(s, T0 + 3600 * 1000)).toBeNull();
+    expect(s.credits).toBe(credits);
+    expect(s.pendingOffline).toBeNull();
+    expect(s.time.lastSaved).toBe(T0 + 3600 * 1000);   // resuming later does not grant the paused hour
+  });
+
+  it('the paused setting survives a save round-trip, and old saves load unpaused', () => {
+    const s = midGame();
+    s.settings.paused = true;
+    const r = deserialize(serialize(s));
+    expect(r.ok && r.state.settings.paused).toBe(true);
+    const old = JSON.parse(serialize(midGame()));
+    delete old.settings.paused;
+    const r2 = deserialize(JSON.stringify(old));
+    expect(r2.ok && r2.state.settings.paused).toBe(false);
+  });
+});

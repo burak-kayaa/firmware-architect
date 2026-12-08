@@ -16,7 +16,7 @@ export type LogMsg =
   | { k: 'fixed' | 'resolved' | 'autoFixed' | 'event' | 'autoResearch' | 'achievement' | 'research'; id: string }
   | { k: 'discover'; key: string }
   | { k: 'era'; era: number }
-  | { k: 'complete' | 'imported' }
+  | { k: 'complete' | 'imported' | 'pause' | 'resume' }
   | { k: 'generation'; gen: number; ap: number }
   | { k: 'speed' | 'powerOn'; speed: number };
 export interface LogEntry { n: number; t: number; kind: LogKind; text: string; m?: LogMsg }
@@ -35,6 +35,7 @@ export interface OfflineReport {
 
 export interface Settings {
   speed: Speed;
+  paused: boolean;          // game time frozen: no income, research, events, automation or offline progress
   sfx: boolean;
   music: boolean;
   volume: number;           // 0..1
@@ -94,7 +95,7 @@ export interface GameState {
 
 export function defaultSettings(): Settings {
   return {
-    speed: 1, sfx: true, music: false, volume: 0.6, confirmLoss: true, notation: 'suffix',
+    speed: 1, paused: false, sfx: true, music: false, volume: 0.6, confirmLoss: true, notation: 'suffix',
     reducedMotion: false, boardColor: 'green', autoSpend: 0.5, autoProd: true, autoInfra: true, autoResearch: true,
   };
 }

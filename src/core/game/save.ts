@@ -200,6 +200,7 @@ function validateSettings(x: unknown, repaired: string[]): Settings {
   const unit = (v: unknown, f: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : f);
   return {
     speed: (SPEEDS as readonly number[]).includes(x.speed as number) ? (x.speed as Settings['speed']) : d.speed,
+    paused: bool(x.paused, d.paused),
     sfx: bool(x.sfx, d.sfx),
     music: bool(x.music, d.music),
     volume: unit(x.volume, d.volume),

@@ -97,7 +97,8 @@ store.subscribe(() => feedback.sync());
 let lastTitle = '';
 store.subscribe(() => {
   const s = store.state;
-  const title = s.started ? t.boot.titleCredits(fmt(s.credits, s.settings.notation)) : 'Firmware Architect';
+  const c = fmt(s.credits, s.settings.notation);
+  const title = !s.started ? 'Firmware Architect' : s.settings.paused ? t.top.pausedTitle(c) : t.boot.titleCredits(c);
   if (title !== lastTitle) { document.title = title; lastTitle = title; }
 });
 

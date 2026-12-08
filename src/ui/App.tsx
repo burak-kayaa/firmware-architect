@@ -20,10 +20,16 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.code !== 'Space' && e.code !== 'KeyP') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest('input, textarea, select, button, a, [role="switch"], [contenteditable="true"]')) return;
       if (store.ui.modal || store.ui.lockedOut || store.ui.fatal || !store.state.started || store.state.pendingOffline) return;
+      if (e.code === 'KeyP') {
+        if (t?.closest('input, textarea, select, [contenteditable="true"]')) return;
+        e.preventDefault();
+        store.actions.togglePause();
+        return;
+      }
+      if (t?.closest('input, textarea, select, button, a, [role="switch"], [contenteditable="true"]')) return;
       e.preventDefault();
       store.actions.manualOp();
     };

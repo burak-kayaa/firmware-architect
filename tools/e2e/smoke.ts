@@ -189,9 +189,30 @@ await step('time away is reported as offline progress', async () => {
 });
 
 await step('speed changes from the top bar', async () => {
-  await page.locator('.speed button').first().click();
+  await page.locator('.speed button:not(.pause-btn)').first().click();
   const pressed = (await page.locator('.speed button[aria-pressed="true"]').innerText()).trim();
   assert(pressed === '×1', `top bar shows ${pressed}`);
+});
+
+await step('pause freezes the game and resume continues it', async () => {
+  await page.keyboard.press('p');
+  await page.locator('.paused-overlay').waitFor();
+  assert(await page.locator('.manual').isDisabled(), 'manual button works while paused');
+  assert((await page.locator('.speed button[aria-pressed="true"]').getAttribute('aria-label')) === 'Resume (P)', 'pause button not pressed');
+  const before = await credits(page);
+  const gameTime = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).stats.gameTime as number, SAVE_KEY);
+  await page.waitForTimeout(1500);
+  assert((await credits(page)) === before, 'credits changed while paused');
+  await page.locator('.paused-overlay').getByRole('button', { name: 'Resume' }).click();
+  await page.locator('.paused-overlay').waitFor({ state: 'detached' });
+  await page.locator('.log', { hasText: 'Game resumed.' }).waitFor({ timeout: 3000 });
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('p');           // pausing saves: the game clock moved only while running
+  await page.locator('.paused-overlay').waitFor();
+  const after = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).stats.gameTime as number, SAVE_KEY);
+  assert(after > gameTime + 0.5 && after < gameTime + 4, `game time ${gameTime} → ${after}`);
+  await page.locator('.speed button:not(.pause-btn)').first().click();   // picking a speed resumes
+  await page.locator('.paused-overlay').waitFor({ state: 'detached' });
 });
 
 await step('settings export the save as a code', async () => {

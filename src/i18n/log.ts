@@ -35,6 +35,8 @@ export function renderLog(m: LogMsg): string | null {
     case 'speed': return t.log.speed(m.speed);
     case 'powerOn': return t.log.powerOn(m.speed);
     case 'imported': return t.log.imported;
+    case 'pause': return t.log.paused;
+    case 'resume': return t.log.resumed;
     default: return null;
   }
 }

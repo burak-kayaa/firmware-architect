@@ -106,7 +106,7 @@ export class Actions {
 
   manualOp(): void {
     this.audio.unlock();
-    if (!this.limiter.accept(performance.now())) return;
+    if (this.s.settings.paused || !this.limiter.accept(performance.now())) return;
     click(this.s);
     this.audio.play('click');
     this.store.notify();
@@ -141,16 +141,29 @@ export class Actions {
     this.store.notify();
   }
 
+  /** Picking a speed also resumes a paused game. */
   setSpeed(speed: Speed): void {
+    if (this.s.settings.paused) this.setPaused(false);
     if (speed === this.s.settings.speed) return;
     this.settings({ speed });
     log(this.s, 'info', { k: 'speed', speed });
   }
 
+  /** Freeze or resume game time. Upgrades and research can still be bought while paused. */
+  setPaused(paused: boolean): void {
+    if (paused === this.s.settings.paused || !this.s.started) return;
+    this.audio.unlock();
+    log(this.s, 'info', { k: paused ? 'pause' : 'resume' });
+    this.settings({ paused });
+    this.audio.play('click');
+  }
+
+  togglePause(): void { this.setPaused(!this.s.settings.paused); }
+
   /** First screen: the player picks a speed and powers the board on. */
   start(speed: Speed): void {
     this.audio.unlock();
-    this.s.settings = { ...this.s.settings, speed };
+    this.s.settings = { ...this.s.settings, speed, paused: false };
     this.s.started = true;
     this.s.time.lastSaved = Date.now();
     log(this.s, 'info', { k: 'powerOn', speed });

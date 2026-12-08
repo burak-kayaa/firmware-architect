@@ -257,3 +257,25 @@ describe('research', () => {
     expect(purchaseError(s, 'rtos')).not.toBe('research');
   });
 });
+
+describe('pause', () => {
+  it('freezes game time: no income, research progress or play time while paused', () => {
+    const s = game({ ...ERA2, state_machine: 1 }, 1e8);
+    expect(startResearch(s, 'r_rtos')).toBeNull();
+    s.settings.paused = true;
+    const before = structuredClone(s);
+    for (let i = 0; i < 600; i++) tick(s, 0.1);
+    expect(s).toEqual(before);
+    s.settings.paused = false;
+    tick(s, 1);
+    expect(s.credits).toBeGreaterThan(before.credits);
+    expect(s.research.active[0].progress).toBeGreaterThan(0);
+  });
+
+  it('still allows installing upgrades with the credits on hand', () => {
+    const s = game({}, 1e6);
+    s.settings.paused = true;
+    expect(buy(s, 'sensor_expansion').ok).toBe(true);
+    expect(s.levels.sensor_expansion).toBe(1);
+  });
+});

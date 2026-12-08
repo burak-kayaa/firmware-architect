@@ -625,7 +625,9 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
   function draw(state: GameState, dtReal: number): void {
     const reduced = state.settings.reducedMotion || !!mq?.matches;
     const dt = Math.min(0.1, Math.max(0, dtReal));
-    time += dt;
+    // Paused: the running system freezes (packets, fan, LEDs, trace); install pop-ins and the era wipe still play.
+    const live = state.settings.paused ? 0 : dt;
+    time += live;
     const stats = statsOf(state);
     const snap = snapshotOf(state);
     const L = ensureLayout(state, stats, snap, reduced);
@@ -665,7 +667,7 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
 
     // ---- fan, DVFS, RTOS trace ----
     if (L.fan) {
-      fanPhase += dt * (reduced ? 2 : 6 + 22 * heat);
+      fanPhase += live * (reduced ? 2 : 6 + 22 * heat);
       drawFan(ctx, L.fan, Math.floor(fanPhase) % 4);
     }
     if (L.dvfs) {
@@ -677,7 +679,7 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
     }
     if (L.telemetry) {
       const cols = reduced ? 3 : 8 + 4 * Math.log10(1 + snap.fEffMHz);
-      trace.update(dt, cols, Math.max(1, Math.round(stats['wl.tasks'])), clamp01(snap.cpuLoad), snap.missRate, rand);
+      trace.update(live, cols, Math.max(1, Math.round(stats['wl.tasks'])), clamp01(snap.cpuLoad), snap.missRate, rand);
       trace.draw(ctx, L.telemetry, Math.round(stats['wl.tasks']));
     }
 
@@ -694,7 +696,7 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
     lastClicks = state.stats.clicks;
     for (let i = 0; i < Math.min(3, clicked); i++) spawn(L, snap, 'in', { color: '#ffffff', speed: 70 });
 
-    if (dt > 0) {
+    if (live > 0) {
       const rate = (reduced ? 0.35 : 1) * Math.min(30, 1.5 + 4.5 * Math.log10(1 + snap.throughput));
       spawnAcc += rate * dt;
       while (spawnAcc >= 1) {
@@ -712,7 +714,7 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
     for (let i = packets.length - 1; i >= 0; i--) {
       const p = packets[i];
       if (p.fade > 0) {
-        p.fade += dt;
+        p.fade += live;
         if (p.fade > 0.45) { packets.splice(i, 1); continue; }
       } else {
         const remaining = p.path.len - p.d;
@@ -720,7 +722,7 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
         if (p.kind === 'in') v *= gate;
         const queued = (coreBound && (p.kind === 'in' || p.kind === 'dma')) || (linkBound && (p.kind === 'out' || p.kind === 'node'));
         if (queued && remaining < 14) v *= 0.22;
-        p.d += v * dt;
+        p.d += v * live;
         if (p.willDrop && p.path.len - p.d < 10) p.fade = 0.0001;
         else if (p.d >= p.path.len) {
           packets.splice(i, 1);
@@ -750,8 +752,8 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
     }
 
     // ---- LEDs ----
-    txFlash = Math.max(0, txFlash - dt);
-    accelFlash = Math.max(0, accelFlash - dt);
+    txFlash = Math.max(0, txFlash - live);
+    accelFlash = Math.max(0, accelFlash - live);
     const period = 1.6 / (1 + 0.35 * Math.log10(1 + snap.fEffMHz));
     const hb = (time % period) / period < 0.18 ? 1 : 0;
     const err = state.events.active.length > 0 ? 1 : binding ? (reduced || Math.floor(time * 2) % 2 === 0 ? 1 : 0) : 0;
@@ -770,13 +772,13 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
     L.nodes.forEach((n, i) => {
       const ph = ((time + i * 0.37) % period) / period < 0.18 ? 1 : 0;
       led2(ctx, n.x + n.w - 6, n.y + 4, C.ok, ph);
-      led2(ctx, n.x + n.w - 6, n.y + 8, C.warn, rand() < 0.08 ? 1 : 0);
+      led2(ctx, n.x + n.w - 6, n.y + 8, C.warn, live > 0 && rand() < 0.08 ? 1 : 0);
     });
 
     // ---- sparks (interrupts), firmware flash, pop-ins ----
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
-      s.t += dt;
+      s.t += live;
       if (s.t > 0.18) { sparks.splice(i, 1); continue; }
       const f = Math.floor(s.t / 0.06);
       const x = Math.round(s.x), y = Math.round(s.y);

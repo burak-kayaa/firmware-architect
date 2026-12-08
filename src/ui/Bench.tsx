@@ -20,10 +20,17 @@ export function Bench() {
     <div class="column col-bench bench">
       <div class="board-frame">
         <BoardView />
+        {s.settings.paused && (
+          <div class="paused-overlay" role="status">
+            <span class="paused-title"><Icon name="pause" /> {t.bench.paused}</span>
+            <span class="paused-text">{t.bench.pausedText}</span>
+            <button class="btn btn-primary btn-small" onClick={() => store.actions.setPaused(false)}><Icon name="play" /> {t.bench.resume}</button>
+          </div>
+        )}
         <p class="platform"><strong>{p.chip}</strong>: {p.detail}</p>
       </div>
       <div class="bench-row">
-        <button class="manual" onClick={() => store.actions.manualOp()} title={t.bench.manualTitle}>
+        <button class="manual" onClick={() => store.actions.manualOp()} title={t.bench.manualTitle} disabled={s.settings.paused}>
           <span class="manual-label">{t.bench.manual}</span>
           <span class="manual-value num">{t.bench.manualValue(n(s, clickValue(s)))}</span>
         </button>

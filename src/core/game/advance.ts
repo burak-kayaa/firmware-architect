@@ -102,7 +102,7 @@ export function advance(state: GameState, dt: number, opts: AdvanceOpts = {}, ac
  * so 30, 60 or 144 FPS produce the same result.
  */
 export function tick(state: GameState, realDt: number): void {
-  if (!(realDt > 0)) return;
+  if (!(realDt > 0) || state.settings.paused) return;   // paused: game time is frozen
   state.stats.realTime += realDt;
   state.allTime.realTime += realDt;
   advance(state, realDt * state.settings.speed);
@@ -219,6 +219,10 @@ export function checkAchievements(state: GameState, snap = snapshotOf(state), st
 // ---------------------------------------------------------------------------
 export function applyOffline(state: GameState, nowMs: number): OfflineReport | null {
   const elapsedReal = (nowMs - state.time.lastSaved) / 1000;
+  if (state.settings.paused) {                    // a paused system does not run while the player is away
+    state.time.lastSaved = nowMs;
+    return null;
+  }
   if (!Number.isFinite(elapsedReal) || elapsedReal < OFFLINE_MIN_S || !state.started) {
     // clock moved backwards (negative) or a short reload: nothing to grant; never keep a future timestamp
     if (!(elapsedReal >= 0)) state.time.lastSaved = nowMs;

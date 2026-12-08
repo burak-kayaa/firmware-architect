@@ -20,6 +20,7 @@ export function TopBar() {
   const showPotential = snap.binding !== null || s.stats.bottlenecksSolved > 0 || s.stats.purchases >= 8;
   const newAchievements = Object.keys(s.achievements).length;
   const canGenerate = snap.era >= 4 || s.prestige.generation > 1;
+  const paused = s.settings.paused;
   const open = (modal: NonNullable<typeof store.ui.modal>) => store.setUi({ modal });
 
   return (
@@ -30,7 +31,7 @@ export function TopBar() {
         <span class="credits-label">{t.top.credits}</span>
       </div>
       <div class="stat">
-        <span key={flash.current.key} class={`stat-value num ${flash.current.cls}`}>+{rate(s, snap.income)}</span>
+        <span key={flash.current.key} class={`stat-value num ${flash.current.cls} ${paused ? 'dim' : ''}`}>+{rate(s, snap.income)}</span>
         <span class="stat-label">{t.top.income}</span>
       </div>
       {showPotential && (
@@ -48,9 +49,12 @@ export function TopBar() {
         <span class="stat-label">{t.top.ops}</span>
       </div>
       <div class="topbar-spacer" />
-      <div class="speed" role="group" aria-label={t.top.speed}>
+      <div class={`speed ${paused ? 'is-paused' : ''}`} role="group" aria-label={t.top.speed}>
+        <button class="pause-btn" aria-pressed={paused} onClick={() => store.actions.togglePause()} title={paused ? t.top.resume : t.top.pause} aria-label={paused ? t.top.resume : t.top.pause}>
+          <Icon name={paused ? 'play' : 'pause'} />
+        </button>
         {SPEEDS.map((k) => (
-          <button key={k} aria-pressed={s.settings.speed === k} onClick={() => store.actions.setSpeed(k)} title={t.top.speedTitle(k)}>×{k}</button>
+          <button key={k} aria-pressed={!paused && s.settings.speed === k} class={paused && s.settings.speed === k ? 'is-held' : ''} onClick={() => store.actions.setSpeed(k)} title={t.top.speedTitle(k)}>×{k}</button>
         ))}
       </div>
       <button class="icon-btn" onClick={() => open({ kind: 'achievements' })} title={t.top.achievementsTitle(newAchievements)} aria-label={t.top.achievements}>
