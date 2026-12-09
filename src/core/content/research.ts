@@ -112,6 +112,15 @@ export const RESEARCH: ResearchDef[] = [
     requires: ['r_heterogeneous'], desc: 'A system that tunes itself.' },
   { id: 'r_asic', name: 'Custom Silicon', branch: 'intelligence', era: 6, cost: 3e13, duration: 2400,
     requires: ['r_heterogeneous', 'r_ai_apps'], desc: 'Designing your own chip. Unlocks the Custom ASIC.' },
+
+  // ---- Era 7: the final mission (src/core/content/mission.ts) ----
+  { id: 'r_radiation', name: 'Radiation Effects Engineering', branch: 'reliability', era: 7, cost: 4e15, duration: 480,
+    requiresUpgrades: [{ id: 'custom_asic' }], desc: 'How particles upset, latch and destroy silicon, and how to stop them.' },
+  { id: 'r_deep_space_comms', name: 'Deep Space Communications', branch: 'communication', era: 7, cost: 3e15, duration: 360,
+    requiresUpgrades: [{ id: 'custom_asic' }], desc: 'Antennas, link budgets and storing data until Earth is in view.' },
+  { id: 'r_fdir', name: 'Spacecraft Autonomy', branch: 'automation', era: 7, cost: 6e15, duration: 600,
+    requiresUpgrades: [{ id: 'custom_asic' }, { id: 'auto_fault_recovery' }, { id: 'self_healing' }],
+    desc: 'A spacecraft that diagnoses and repairs itself, because Earth is too far away to help in time.' },
 ];
 
 export const RESEARCH_BY_ID: Record<string, ResearchDef> = Object.fromEntries(RESEARCH.map((r) => [r.id, r]));

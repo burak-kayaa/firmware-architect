@@ -7,6 +7,7 @@ import {
 } from '../core/game/engine.ts';
 import { ACHIEVEMENTS, BOARD_COLORS } from '../core/content/achievements.ts';
 import { ENCYCLOPEDIA, ENTRY_BY_ID, type EntryTopic } from '../core/content/encyclopedia.ts';
+import { spareCost } from '../core/game/mission.ts';
 import { PERKS, PRESTIGE_CREDIT_UNIT, PRESTIGE_EXPONENT, PRESTIGE_MIN_ERA, prestigePointsFor } from '../core/content/prestige.ts';
 import { UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { SPEEDS } from '../core/game/state.ts';
@@ -32,6 +33,8 @@ export function Modals() {
     case 'confirm-prestige': return <ConfirmPrestige />;
     case 'confirm-reset': return <ConfirmReset />;
     case 'transfer': return <Transfer />;
+    case 'confirm-launch': return <ConfirmLaunch />;
+    case 'confirm-spare': return <ConfirmSpare />;
   }
 }
 
@@ -291,16 +294,18 @@ function Generation() {
       {!available && <p class="error-text" style="color:var(--text-2)">{snap.era < PRESTIGE_MIN_ERA ? G.reachEra(PRESTIGE_MIN_ERA) : G.earnMore}</p>}
       <h3 class="section-title">{G.perks(s.prestige.points)}</h3>
       <div class="perks">
-        {PERKS.map((p) => {
+        {PERKS.filter((p) => !p.granted || (s.prestige.perks[p.id] ?? 0) > 0).map((p) => {
           const lvl = s.prestige.perks[p.id] ?? 0;
           const cost = perkCost(s, p.id);
           const maxed = !Number.isFinite(cost);
           return (
             <div key={p.id} class="perk">
               <span><b>{p.name}</b> <span class="muted num">{lvl}/{p.maxLevel}</span></span>
-              <button class="btn btn-small" disabled={maxed || s.prestige.points < cost} onClick={() => store.actions.perk(p.id)}>
-                {maxed ? G.maxed : G.buy(cost)}
-              </button>
+              {p.granted
+                ? <span class="muted perk-granted">{lvl >= p.maxLevel ? G.maxed : G.granted}</span>
+                : <button class="btn btn-small" disabled={maxed || s.prestige.points < cost} onClick={() => store.actions.perk(p.id)}>
+                  {maxed ? G.maxed : G.buy(cost)}
+                </button>}
               <span class="perk-desc">{p.desc}</span>
             </div>
           );
@@ -327,6 +332,36 @@ function ConfirmPrestige() {
 }
 
 // ---------------------------------------------------------------- confirmations
+function ConfirmLaunch() {
+  const store = useGame();
+  const T = t.mission;
+  return (
+    <Dialog title={T.launchTitle} onClose={close(store)}
+      foot={<>
+        <button class="btn" data-autofocus onClick={close(store)}>{t.modal.cancel}</button>
+        <button class="btn btn-primary" onClick={() => store.actions.launch(true)}>{T.launch}</button>
+      </>}>
+      <p>{T.launchText}</p>
+      <p class="muted" style="font-size:13px">{T.speedLocked}</p>
+    </Dialog>
+  );
+}
+
+function ConfirmSpare() {
+  const store = useGame();
+  const s = store.state;
+  const T = t.mission;
+  return (
+    <Dialog title={T.spareTitle} onClose={close(store)}
+      foot={<>
+        <button class="btn" data-autofocus onClick={close(store)}>{t.modal.cancel}</button>
+        <button class="btn btn-primary" onClick={() => store.actions.buildSpare(true)}>{T.spare(n(s, spareCost(s)))}</button>
+      </>}>
+      <p>{T.spareText}</p>
+    </Dialog>
+  );
+}
+
 function ConfirmInstall({ id }: { id: string }) {
   const store = useGame();
   const s = store.state;

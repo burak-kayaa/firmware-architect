@@ -137,7 +137,8 @@ export function evaluate(s: Stats): Snapshot {
   const uartBps = s['link.uartBaud'] / 10;                  // 8N1 framing: 10 bits/byte
   const spiBps = (s['link.spiMbps'] * 1e6) / 8 * 0.9;       // 90 % framing efficiency
   const netBps = ((s['net.mbps'] ?? 0) * 1e6) / 8 * (s['net.eff'] ?? 0.5);
-  const linkBps = Math.max(uartBps, spiBps, netBps) * (s['link.mult'] ?? 1);
+  const dsBps = (s['link.dsMBps'] ?? 0) * 1e6;                // deep-space downlink (final mission only)
+  const linkBps = Math.max(uartBps, spiBps, netBps, dsBps) * (s['link.mult'] ?? 1);
   const bytesPerOp = bytesUp * (1 + (s['net.overhead'] ?? 0) * (nodes - 1)); // + coordination traffic
   const capComms = linkBps / bytesPerOp;
 
@@ -243,7 +244,9 @@ export function evaluate(s: Stats): Snapshot {
   const extraTasks = Math.max(0, s['wl.tasks'] - 2);
   const missRate = Math.min(0.5,
     (s['rel.deadlineBase'] ?? 0) * (s['rel.deadlineMult'] ?? 1) * extraTasks * cpuPressure * cpuPressure);
-  const faultRate = Math.min(0.5, (s['rel.faultBase'] ?? 0) * (s['rel.faultMult'] ?? 1) * Math.sqrt(nodes));
+  // Radiation (final mission): env.flux is 0 on the ground, so the storm term vanishes there.
+  const stormFault = (s['rel.stormFault'] ?? 0) * (s['env.flux'] ?? 0) * (s['env.shield'] ?? 1) * (s['rel.stormMult'] ?? 1);
+  const faultRate = Math.min(0.5, ((s['rel.faultBase'] ?? 0) + stormFault) * (s['rel.faultMult'] ?? 1) * Math.sqrt(nodes));
   const extraLoss = Math.min(0.9, Math.max(0, s['rel.extraLoss'] ?? 0)); // temporary event effects
   const reliability = (1 - missRate) * (1 - faultRate) * (1 - extraLoss);
   const successful = throughput * reliability;
@@ -295,7 +298,7 @@ export function evaluate(s: Stats): Snapshot {
     flashCapKB: s['mcu.flashKB'] + s['mem.flashExtKB'],
     linkBps,
     bytesPerOp,
-    busUtil: (throughput * bytesPerOp) / linkBps,
+    busUtil: linkBps > 0 ? (throughput * bytesPerOp) / linkBps : 1,
     memBwBps,
     memTrafficB,
     capDsp,

@@ -505,6 +505,16 @@ AP dokuz kalıcı perk'e harcanır: gelir çarpanı, ucuz yükseltmeler, daha az
 çevrimdışı verim, güçlü elle işlem, başlangıç kredisi ve hazır başlangıç firmware'i. Başarımlar, ayarlar ve perk'ler
 kalır. Prestijden önce otomatik bir yedek kaydı yazılır.
 
+## C.8b Son görev: Final Mission "Carrington"
+
+Custom ASIC'ten sonra isteğe bağlı bir oyun sonu görevi açılır: bir uzay ajansı oyuncunun ASIC'ini derin uzay
+sondasında uçurur. Oyuncu sondayı 45 W'lık RTG bütçesine sığdırır (uçuş konfigürasyonu), radyasyona karşı sertleştirir,
+eve bir bağlantı alır ve fırlatır. Fırlatmadan sonra donanım donar, yalnızca görev firmware'i ışık gecikmesiyle
+gönderilebilir. 12 dakikalık güneş fırtınası (×1) dört evrede her kaynağı zorlar; elle komutlar 5–40 sn gecikmeyle
+ulaşır, otomasyon anında çalışır. Mission Integrity sıfırlanırsa Safe Mode: dalganın başından, zayıflamış fırtınayla
+devam. Not, aynı sondanın sakin uzaydaki bilim verisine göre verilir; ödül Flight Heritage perk'i ve AP. Final ekranı:
+*"Your firmware is still running."* Tam tasarım: [MISSION_CARRINGTON.md](MISSION_CARRINGTON.md).
+
 ## C.9 İlk dakikalar (uygulanan hâli)
 
 | An | Ne olur |
@@ -524,3 +534,4 @@ kalır. Prestijden önce otomatik bir yedek kaydı yazılır.
 | Pacing: ilk alım < 15 sn, ilk darboğaz < 5 dk, Era 2 ~25 dk, 5 saatte belirgin evrim (Era 4: 2 sa 53 dk) | ✅ Bot simülasyonu |
 | Kalıcı kilitlenme yok, en az iki strateji uygulanabilir | ✅ Bot simülasyonu |
 | Oyun eğlenceli, anlaşılır, uzmana anlamlı geliyor | ❌ Oyuncu testi yapılmadı |
+| Son görev: hazırlıklı sonda ilk denemede geçer, hazırlıksız sonda Safe Mode ile geçer, tek dominant strateji yok | ✅ Görev botları (`npm run balance:mission -- checks`) |

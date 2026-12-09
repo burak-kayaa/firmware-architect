@@ -15,6 +15,8 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BOTS, run } from '../balance/bots.ts';
 import { SAVE_KEY, serialize } from '../../src/core/game/save.ts';
+import { configure, loadFixture, PLANS, prepare } from '../balance/mission.ts';
+import { acceptMission } from '../../src/core/game/mission.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DIST = join(ROOT, 'dist');
@@ -249,6 +251,30 @@ await step('narrow screens get tabs and no sideways scrolling', async () => {
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 0, `page is ${overflow}px wider than the screen`);
   await m.close();
+});
+
+await step('final mission: prepare, launch and watch the probe', async () => {
+  // A finished system (tests/fixtures/complete-save.json) with the mission accepted and the deep-space link researched.
+  const st = loadFixture();
+  acceptMission(st);
+  const plan = PLANS.find((x) => x.name === 'unprepared')!;
+  prepare(st, plan);
+  configure(st, plan.nodes, plan.margin);
+  st.settings.speed = 1;
+  const p = await openWithSave(browser, server.url, serialize(st), { width: 1440, height: 900 });
+  await p.locator('.tab-mission').click();
+  await p.locator('.ms-summary').waitFor();
+  const launchBtn = p.locator('.ms-launch-btn');
+  assert(await launchBtn.isEnabled(), 'launch is not offered for a probe that meets the goal');
+  await launchBtn.click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Launch' }).click();
+  await p.locator('.storm-hud').waitFor();
+  assert((await p.locator('.storm-hud').innerText()).includes('Storm in'), 'storm countdown missing');
+  assert(await p.locator('.board-canvas').isVisible(), 'probe view missing');
+  await p.locator('.view-toggle').getByRole('button', { name: 'Ground' }).click();
+  await p.locator('.view-toggle').getByRole('button', { name: 'Probe', exact: true }).click();
+  assert((await p.locator('.ms-badge').innerText()).toLowerCase().includes('cruise'), 'not cruising after launch');
+  await p.context().close();
 });
 
 await step('single-file build runs from file:// without other requests', async () => {

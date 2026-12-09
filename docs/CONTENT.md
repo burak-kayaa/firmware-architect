@@ -14,9 +14,11 @@
 | 4 | Distributed Embedded Systems | 14 | 27 | 10 |
 | 5 | High-performance Embedded Computing | 16 | 32 | 10 |
 | 6 | Intelligent Embedded Systems | 11 | 18 | 7 |
-| | **Toplam** | **87** | **225** | **40** |
+| | **Toplam** | **87** | **225** | **43** |
 
-Ayrıca 9 sistem olayı, 33 başarım, 9 kalıcı perk ve 47 ansiklopedi girdisi.
+Son görev (Era 7, Final Mission: Carrington): 10 görev yükseltmesi, 3 araştırma, 3 fırtına olayı.
+
+Ayrıca 9 sistem olayı, 40 başarım, 10 kalıcı perk ve 55 ansiklopedi girdisi.
 
 Okuma notları:
 
@@ -768,6 +770,125 @@ Araştırma krediyi başta öder, sonra oyun zamanı ister (süreler araştırma
 | 6 | Heterogeneous Computing (`r_heterogeneous`) | computing | 5.00T | 30m 00s | Neural Processing Unit | Heterogeneous Scheduler |
 | 6 | Autonomous Optimization (`r_autonomy`) | automation | 20.0T | 30m 00s | Heterogeneous Computing | Autonomous Optimization |
 | 6 | Custom Silicon (`r_asic`) | intelligence | 30.0T | 40m 00s | Heterogeneous Computing, Edge AI Applications | Custom ASIC |
+| 7 | Radiation Effects Engineering (`r_radiation`) | reliability | 4.00Qa | 8m 00s | Custom ASIC | Radiation-hardened Process, Triple Modular Redundancy, Radiation Shielding, Latch-up Protection |
+| 7 | Deep Space Communications (`r_deep_space_comms`) | communication | 3.00Qa | 6m 00s | Custom ASIC | Deep Space Link, Onboard Compression, Solid-state Recorder |
+| 7 | Spacecraft Autonomy (`r_fdir`) | automation | 6.00Qa | 10m 00s | Custom ASIC, Automatic Fault Recovery, Self-healing Firmware | Memory Scrubbing, FDIR |
+
+## Era 7: Final Mission: Carrington
+
+Sistem tamamlanınca (Custom ASIC) açılan isteğe bağlı oyun sonu görevi. Tasarım: [MISSION_CARRINGTON.md](MISSION_CARRINGTON.md).
+Görev yükseltmeleri yalnızca sondaya kurulur; yer sistemine dokunmaz. Fırlatma kapısı: sakin uzayda sonda, yer sisteminin başarılı işlemlerinin %20'sini döndürmeli.
+Yolculuk 3m 00s, fırtına 12m 00s (her zaman ×1). Not: sakin uzaydaki aynı sondaya göre bilim oranı, S ≥ %90, A ≥ %75, B ≥ %55; her safe mode notu bir kademe düşürür.
+AP ödülü: S 8, A 5, B 3, C 2. Her başarılı görev Flight Heritage'ı bir artırır (en çok 5).
+
+Uzay ortamı (`space_env`, sondada her zaman açık): `pwr.supplymW` =45,000, `th.ambientC` =-20, `th.rth` ×2.5, `link.uartBaud` =0, `link.spiMbps` =0, `net.mbps` =0, `link.dsMBps` =10
+
+### RTG Power Source (`rtg`)
+
+- energy, Infrastructure, donanım (fırlatmada donar); 3 seviye; maliyet 2.00Qa → 12.0Qa, tablo
+- Seviyeler: 70 W MMRTG, 100 W Dual MMRTG, 130 W Next-gen RTG
+- Etki: L1: `pwr.supplymW` =70,000; L2: `pwr.supplymW` =100,000; L3: `pwr.supplymW` =130,000
+- Kart: "Plutonium decay heat turned into electricity. The probe's whole power budget."
+
+### Radiation-hardened Process (`rad_hard_process`)
+
+- reliability, Infrastructure, donanım (fırlatmada donar); 1 seviye; maliyet 8.00Qa
+- Koşul: araştırma: Radiation Effects Engineering
+- Etki: `rel.stormMult` ×0.35, `rel.latchMult` ×0.3, `mcu.nJPerCycle` ×1.4, `mcu.baseClockMHz` ×0.75
+- Kart: "Re-spins the ASIC on a radiation-hardened process: far fewer upsets, almost no latch-ups."
+- Trade-off: "Rad-hard silicon is slower (-25 % clock) and needs 40 % more energy per cycle."
+
+### Triple Modular Redundancy (`tmr`)
+
+- reliability, Infrastructure, donanım (fırlatmada donar); 2 seviye; maliyet 4.00Qa → 10.0Qa, tablo
+- Koşul: araştırma: Radiation Effects Engineering
+- Seviyeler: Selective TMR, Full TMR
+- Etki: L1: `rel.stormMult` ×0.5, `wl.computeCycles` ×1.4; L2: `rel.stormMult` ×0.25, `wl.computeCycles` ×2.2, `pwr.boardmW` ×1.3
+- Kart: "Computes critical results three times and votes. A single upset is outvoted."
+- Trade-off: "Every voted path costs CPU cycles; full TMR also triples logic power."
+
+### Radiation Shielding (`radiation_shielding`)
+
+- reliability, Infrastructure, donanım (fırlatmada donar); 3 seviye; maliyet 1.50Qa → 6.00Qa, tablo
+- Koşul: araştırma: Radiation Effects Engineering
+- Seviyeler: Aluminium vault, Tantalum spot shields, Graded-Z shielding
+- Etki: seviye başına `env.shield` ×0.8, `th.rth` ×1.08
+- Kart: "Metal between the particles and the silicon: 20 % less flux per level."
+- Trade-off: "Shielding also traps heat: +8 % thermal resistance per level."
+
+### Latch-up Protection (`latchup_protection`)
+
+- reliability, Infrastructure, donanım (fırlatmada donar); 1 seviye; maliyet 2.50Qa
+- Koşul: araştırma: Radiation Effects Engineering
+- Etki: `auto.latchup` =1, `pwr.boardmW` ×1.03
+- Kart: "Current limiters watch every rail and power-cycle a latched node within 2 seconds, without waiting for Earth."
+- Trade-off: "Sense resistors and switches cost 3 % board power."
+
+### Memory Scrubbing (`memory_scrubbing`)
+
+- memory, Infrastructure, firmware (fırlatmadan sonra OTA ile gönderilebilir); 1 seviye; maliyet 2.00Qa
+- Koşul: araştırma: Spacecraft Autonomy
+- Etki: `rel.scrub` ×0.4, `mem.trafficMult` ×1.1
+- Kart: "Reads every memory word in the background and lets ECC repair it before a second flip makes it fatal."
+- Trade-off: "10 % more memory traffic."
+
+### Deep Space Link (`deep_space_link`)
+
+- communication, Infrastructure, donanım (fırlatmada donar); 3 seviye; maliyet 2.50Qa → 15.0Qa, tablo
+- Koşul: araştırma: Deep Space Communications
+- Seviyeler: Ka-band high-gain antenna, High-power Ka-band, Optical (laser) terminal
+- Etki: L1: `link.dsMBps` =40; L2: `link.dsMBps` =100; L3: `link.dsMBps` =250
+- Kart: "A faster way home for the science data. The baseline X-band link is narrow."
+
+### Onboard Compression (`onboard_compression`)
+
+- communication, Infrastructure, firmware (fırlatmadan sonra OTA ile gönderilebilir); 1 seviye; maliyet 3.00Qa
+- Koşul: araştırma: Deep Space Communications
+- Etki: `wl.bytesPerOp` ×0.3, `wl.computeCycles` ×1.08
+- Kart: "Compresses results before they are sent: 70 % fewer bytes per operation."
+- Trade-off: "8 % more CPU cycles per operation."
+
+### Solid-state Recorder (`ssr`)
+
+- memory, Infrastructure, donanım (fırlatmada donar); 1 seviye; maliyet 2.50Qa
+- Koşul: araştırma: Deep Space Communications
+- Etki: `mission.ssr` =1, `pwr.sharedmW` +1,000
+- Kart: "Stores science data while the antenna cannot reach Earth and sends it later. Nothing is lost."
+- Trade-off: "Draws 1 W."
+
+### FDIR (`fdir`)
+
+- automation, Automation, firmware (fırlatmadan sonra OTA ile gönderilebilir); 1 seviye; maliyet 12.0Qa
+- Koşul: araştırma: Spacecraft Autonomy
+- Etki: `auto.fdir` =1
+- Kart: "Fault Detection, Isolation and Recovery: the probe clears every storm fault itself within 2 seconds. Light delay no longer matters."
+
+### Fırtına evreleri
+
+| Evre | Süre | Akı | Işık gecikmesi | Özel |
+|---|---|---|--:|---|
+| alert | 0–60 sn | 0 → 0.2 | 5 sn | — |
+| proton | 60–240 sn | 0.3 → 0.7 | 5 sn | — |
+| latchup | 240–390 sn | 0.6 → 0.6 | 15 sn | — |
+| attitude | 390–510 sn | 0.5 → 0.5 | 25 sn | ortam +90 °C, downlink ×0.3 |
+| cme | 510–660 sn | 1 → 1 | 40 sn | radyo karartması (dakikada 20 sn) |
+| recovery | 660–720 sn | 1 → 0 | 40 sn | — |
+
+### Uçuş olayları
+
+| Olay | Hasar/sn | Evreler | Elle çözüm | Etki |
+|---|--:|---|---|---|
+| Single Event Upset | 0.4 | proton, latchup, attitude, cme, recovery | Re-sync state | `rel.extraLoss` +0.08 |
+| Single Event Latch-up (düzeltilmezse düğüm yanar) | 1 | latchup, attitude, cme, recovery | Power-cycle node | `pwr.sharedmW` +6,000, `rel.extraLoss` +0.05 |
+| Single Event Functional Interrupt | 1.5 | cme | Hard reset | `econ.outage` =1 |
+| Buffer Overflow | 0.5 | proton, latchup, attitude, cme, recovery | Flush buffers | `rel.extraLoss` +0.08 |
+| Bus Congestion | 0.3 | proton, latchup, attitude, cme, recovery | Throttle telemetry | `link.mult` ×0.8 |
+| Thermal Hotspot | 0.5 | proton, latchup, attitude, cme, recovery | Cool down | `th.rth` ×1.15 |
+| Brownout Warning | 0.8 | proton, latchup, attitude, cme, recovery | Shed load | `rel.extraLoss` +0.06 |
+| Memory Leak | 0.3 | proton, latchup, attitude, cme, recovery | Restart leaking task | `mem.bufferMult` ×1.35 |
+| Deadlock | 1 | proton, latchup, attitude, cme, recovery | Break deadlock | `rel.extraLoss` +0.25 |
+| Task Starvation | 0.4 | proton, latchup, attitude, cme, recovery | Rebalance priorities | `rel.extraLoss` +0.1 |
+| Data Corruption | 0.4 | proton, latchup, attitude, cme, recovery | Re-sync data | `rel.extraLoss` +0.1 |
 
 ## Sistem olayları
 
@@ -825,6 +946,13 @@ Başarımlar ekonomiye dokunmaz. Sayıları arttıkça kartın lehim maskesi ren
 | Custom Silicon | Tape out your own ASIC: the system is complete. |
 | Next Generation | Rebuild the system on a new silicon generation. |
 | Scholar | Complete every research project. |
+| First Light | Launch the probe. |
+| Carrington Survivor | Bring the probe through the solar storm. |
+| Autonomous Flight | Survive the storm without sending a single command by hand. |
+| Zero Downtime | Survive the storm without a single processor hang. |
+| Rad-hard | Finish the final mission with grade S. |
+| Lean Machine | Survive the storm on the baseline 45 W RTG. |
+| Solar Maximum | Reach Flight Heritage 5. |
 
 ## Prestij: Next Silicon Generation
 
@@ -842,9 +970,10 @@ Yeni nesilde kart sıfırdan başlar. Başarımlar, ayarlar ve perk'ler kalır.
 | Hands-on Debugging (`hands_on`) | 5 | 1, 2, 3 | Manual operations are worth 2x more per level. |
 | Seed Funding (`seed_funding`) | 4 | 3, 6, 9 | Start each generation with credits: 1K, 100K, 10M, 1B. |
 | Reference Design (`reference_design`) | 3 | 5, 10, 15 | Start with proven firmware: L1 interrupts + state machine, L2 + watchdog and DMA-ready 32-bit MCU, L3 + RTOS. |
+| Flight Heritage (`flight_heritage`) | 5 | son görevde kazanılır | Earned by surviving the final mission: +10 % income and 10 % fewer faults per level. Each level also makes the next storm stronger. |
 
 ## Ansiklopedi
 
-47 girdi. Her girdi ilgili teknoloji oyunda ilk kez göründüğünde açılır.
+55 girdi. Her girdi ilgili teknoloji oyunda ilk kez göründüğünde açılır.
 
-Bottleneck, Demand, Throughput and Efficiency, Super Loop and Polling, Interrupts, Finite State Machines, Clock Frequency, Compiler Optimization, Power Budget, Heat and Thermal Throttling, Sleep Modes, Dynamic Voltage and Frequency Scaling, Power Gating, RAM and Buffers, Flash Memory, Memory Pools and Zero-copy, Caches, Memory Bandwidth and DDR, High-bandwidth Memory, UART, Binary vs. Text Protocols, SPI, CAN Bus, Industrial Ethernet and TSN, Clock Synchronization (PTP), Offloading, 32-bit Microcontrollers, Floating-point Unit, Direct Memory Access (DMA), Multi-core Processing, Application SoCs, Memory Protection, Real-time Operating System (RTOS), Scheduling and Deadlines, Queues, Mutexes and Deadlocks, Watchdog Timer, CRC and ECC, Distributed Embedded Systems, Redundancy and Fault Tolerance, Digital Signal Processors, FPGAs, Neural Processing Units, Quantization and Pruning, Heterogeneous Computing, Custom ASICs, Running Unattended, System Events, How the Game Simplifies.
+Bottleneck, Demand, Throughput and Efficiency, Super Loop and Polling, Interrupts, Finite State Machines, Clock Frequency, Compiler Optimization, Power Budget, Heat and Thermal Throttling, Sleep Modes, Dynamic Voltage and Frequency Scaling, Power Gating, RAM and Buffers, Flash Memory, Memory Pools and Zero-copy, Caches, Memory Bandwidth and DDR, High-bandwidth Memory, UART, Binary vs. Text Protocols, SPI, CAN Bus, Industrial Ethernet and TSN, Clock Synchronization (PTP), Offloading, 32-bit Microcontrollers, Floating-point Unit, Direct Memory Access (DMA), Multi-core Processing, Application SoCs, Memory Protection, Real-time Operating System (RTOS), Scheduling and Deadlines, Queues, Mutexes and Deadlocks, Watchdog Timer, CRC and ECC, Distributed Embedded Systems, Redundancy and Fault Tolerance, Digital Signal Processors, FPGAs, Neural Processing Units, Quantization and Pruning, Heterogeneous Computing, Custom ASICs, The Carrington Event, Single Event Effects, Triple Modular Redundancy, Memory Scrubbing, Radioisotope Thermoelectric Generators, Deep Space Communication, FDIR, Radiation-hardened Design, Running Unattended, System Events, How the Game Simplifies.

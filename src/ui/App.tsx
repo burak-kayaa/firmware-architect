@@ -7,7 +7,7 @@ import { SystemPanel } from './SystemPanel.tsx';
 import { Bench } from './Bench.tsx';
 import { StorePanel } from './StorePanel.tsx';
 import { Modals } from './Modals.tsx';
-import { Banner, LockedOut, OfflineReport, StartScreen, Toasts } from './Overlays.tsx';
+import { Banner, Ending, LockedOut, OfflineReport, StartScreen, Toasts } from './Overlays.tsx';
 import { Icon } from './icons.tsx';
 import { t } from '../i18n/index.ts';
 
@@ -58,6 +58,7 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
             aria-selected={ui.mobileTab === id} onClick={() => store.setUi({ mobileTab: id })}>
             {t.tabs[id]}
             {id === 'system' && s.events.active.length > 0 && <Icon name="alert" class="st-icon st-bad" size={14} />}
+            {id === 'board' && ((s.mission?.events.length ?? 0) > 0 || s.mission?.phase === 'safe') && <Icon name="probe" class="st-icon st-bad" size={14} />}
           </button>
         ))}
       </nav>
@@ -70,6 +71,7 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
       <Toasts />
       {s.started && !s.pendingOffline && <Modals />}
       {s.started && s.pendingOffline && <OfflineReport />}
+      {s.started && ui.ending && !ui.modal && <Ending />}
       {!s.started && !ui.lockedOut && <StartScreen />}
       {ui.lockedOut && <LockedOut onPlayHere={onPlayHere} />}
     </div>

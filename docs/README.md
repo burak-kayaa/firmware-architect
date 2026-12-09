@@ -16,6 +16,7 @@ yapıldıktan sonra güncellendi. Her dokümanın başındaki not, hangi bölüm
 | [BALANCING.md](BALANCING.md) | Tam oyunun pacing sonuçları, hızlar, olaylar, denge kontrolleri, Phase 0 ayar geçmişi | Güncel (§0 v1.0) |
 | [DECISIONS.md](DECISIONS.md) | Açık kararların sonuçları ve karar kaydı (D-001…D-041) | Güncel |
 | [ROADMAP.md](ROADMAP.md) | Fazların durumu ve yayın sonrası iş listesi | Güncel |
+| [MISSION_CARRINGTON.md](MISSION_CARRINGTON.md) | Oyun sonu genişlemesi: görev, uçuş konfigürasyonu, güneş fırtınası (final boss), final ekranı, ödüller | Uygulandı (v1.0) |
 | [BRIEF.md](BRIEF.md) | Orijinal master design prompt (değiştirilmeden). "spec §N" referansları buraya işaret eder. | Kaynak |
 | [screenshots/](screenshots/) | `npm run e2e:shots` ile üretilen ekran görüntüleri | Üretilir |
 

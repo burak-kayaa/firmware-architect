@@ -19,12 +19,18 @@ export type Modal =
   | { kind: 'confirm-install'; id: string }
   | { kind: 'confirm-prestige' }
   | { kind: 'confirm-reset' }
-  | { kind: 'transfer' };
+  | { kind: 'transfer' }
+  | { kind: 'confirm-launch' }
+  | { kind: 'confirm-spare' };
 
 export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 'unlock' | 'info' | 'warning' | 'event'; title: string; text?: string; until: number }
 
 export interface UiState {
-  storeTab: 'upgrades' | 'research' | 'automation';
+  storeTab: 'upgrades' | 'research' | 'automation' | 'mission';
+  /** Bench while the probe flies: the probe scene or the ground board. */
+  benchView: 'probe' | 'ground';
+  /** The ending sequence is on screen. */
+  ending: boolean;
   storeKind: 'production' | 'infrastructure';
   /** Infrastructure filter: a category, everything, or only what lifts the current bottleneck. */
   category: Category | 'all' | 'fixes';
@@ -45,7 +51,7 @@ export interface UiState {
 
 export function defaultUi(): UiState {
   return {
-    storeTab: 'upgrades', storeKind: 'production', category: 'all', mobileTab: 'board', modal: null, toasts: [],
+    storeTab: 'upgrades', benchView: 'probe', ending: false, storeKind: 'production', category: 'all', mobileTab: 'board', modal: null, toasts: [],
     hover: null, diagnoseOpen: false, researchEras: {}, lockedOut: false, storageOk: true, notice: null, fatal: null, lastInstall: null, peekPinned: false,
   };
 }

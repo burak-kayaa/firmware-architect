@@ -115,6 +115,43 @@ describe('old saves', () => {
     expect(r.error).toBe('future');
   });
 
+  it('a version 1 save (before the final mission) loads without a mission', () => {
+    const raw = JSON.parse(serialize(midGame()));
+    raw.version = 1;
+    delete raw.mission;
+    const r = deserialize(JSON.stringify(raw));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.mission).toBeNull();
+    expect(r.state.version).toBe(SAVE_VERSION);
+  });
+
+  it('a damaged mission is repaired or dropped, never fatal', () => {
+    // no finished system: the mission cannot exist
+    const raw = JSON.parse(serialize(midGame()));
+    raw.mission = { phase: 'storm' };
+    const r = validate(raw);
+    expect(r.ok && r.state.mission).toBeNull();
+    // a finished system: unknown ids are dropped, a launched probe without its configuration goes back to preparation
+    const done = JSON.parse(serialize(midGame()));
+    done.levels.custom_asic = 1;
+    done.mission = {
+      phase: 'storm', levels: { rtg: 99, warp_drive: 1 }, integrity: 1e9, events: [{ id: 'seu', remaining: 5, age: 1 }, { id: 'nope' }],
+      uplink: [{ kind: 'fix', id: 'seu', eta: 3 }, { kind: 'ota', id: 'rtg_x', eta: 1 }], grade: 'Z', stormT: -5,
+    };
+    const v = validate(done);
+    expect(v.ok).toBe(true);
+    if (!v.ok) return;
+    const m = v.state.mission!;
+    expect(m.phase).toBe('prep');
+    expect(m.levels).toEqual({ rtg: 3 });
+    expect(m.integrity).toBe(100);
+    expect(m.events.map((e) => e.id)).toEqual(['seu']);
+    expect(m.uplink.map((u) => u.id)).toEqual(['seu']);
+    expect(m.grade).toBeNull();
+    expect(m.stormT).toBe(0);
+  });
+
   it('a missing migration step is reported', () => {
     const m = migrate({ version: 1 }, {}, 2);
     expect(m.ok).toBe(false);

@@ -562,3 +562,27 @@ Stat pipeline'ı (§2) yükseltmelerden sonra iki ek modifier listesi alır:
 Controller Node (4), High-performance SoC (5), Neural Processing Unit (6). Çağlar ekleyicidir: sıfırlama yok, eskiyen yükseltmeler
 `retiredBy` ile mağazadan kalkar ama etkileri sürer (D-020). Son yükseltme **Custom ASIC** `sys.complete = 1` yapar:
 oyun bu anı kaydeder (`completedAt`), log ve bildirim "System complete" der, nesil penceresi prestiji önerir.
+
+## 21. Son görev: uçuş değerlendirmesi
+
+Son görevin sondası aynı `computeStats` + `evaluate` hattından geçer, yalnızca seviye kümesi ve katalog farklıdır
+(ayrıntı: [MISSION_CARRINGTON.md](MISSION_CARRINGTON.md) §11):
+
+```text
+flightStats = computeStats(BASE, [...CATALOGUE, space_env, ...MISSION_UPGRADES], flightLevels, perks + koşullar + olaylar)
+stormFault  = rel.stormFault × env.flux × env.shield × rel.stormMult
+faultRate   = min(0,5; (rel.faultBase + stormFault) × rel.faultMult × √nodes)
+linkBps     = max(uart, spi, net, link.dsMBps × 10⁶) × link.mult
+```
+
+- `space_env` beslemeyi 45 W'a indirir, ortamı −20 °C yapar, termal direnci ×2,5 artırır ve yerin bağlantılarını
+  derin uzay bağlantısıyla değiştirir.
+- Koşullar her tam fırtına saniyesinde sabittir: `env.flux` (akı × storm scale), ortam sıcaklığı eklentisi (güvenli
+  konumda +90 °C), `link.mult` (mesafe, ×1 → ×0,6), yanan düğümler (`sys.nodes` −k), reboot ve Safe Mode
+  (`econ.outage`), aktif uçuş olaylarının modifier'ları.
+- Bilim hızı = başarılı ops/s × downlink payı; karartmada SSR taşan veriyi biriktirir (`SSR_DRAIN` oranında boşaltır).
+  Not referansı S₀ aynı adımda aynı mesafede fırtınasız entegre edilir.
+- Yerde `env.flux = 0`, `link.dsMBps = 0`: yer sonuçları değişmez (golden testler).
+- Görev hiçbir zaman çevrimdışı entegre edilmez. `advance` görev sınırlarına (tam saniyeler, olay yaşları, uplink
+  varışları, reboot sonu, Integrity 0, SSR boşalması, faz sonları) tam olarak adım atar; sonuç zamanın bölünmesinden
+  bağımsızdır (`tests/mission.test.ts`).

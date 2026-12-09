@@ -4,6 +4,7 @@
 > **§0 (tam oyun):** `tools/balance/` oyunun gerçek kodu (`src/core`) üzerinde çalışır. Son çalıştırma 2026-12-07, 16/16 kontrol geçti.
 > **§1–7 (Phase 0 kaydı):** `prototype/balance-model` ile yapılan ilk ayar. Era 1–2 sayıları hâlâ geçerli: golden test,
 > oyun içeriğinin Era 1–2'de referans modelle birebir aynı sonucu verdiğini doğruluyor.
+> **§0.9 (son görev):** `tools/balance/mission.ts`, 2026-12-09, 7/7 kontrol geçti.
 > Bütün sayılar bot simülasyonu çıktısıdır. **Gerçek oyuncu verisi değildir.**
 
 ---
@@ -94,6 +95,31 @@ Olaylar bitiş süresini %1'den az uzatıyor. Ceza değil, sistemin zayıf nokta
   oyun "yalnızca geliri artıranı al" stratejisini cezalandırıyor, darboğaz düşüncesini ödüllendiriyor.
 
 ---
+
+### 0.9 Son görev: Final Mission "Carrington" (2026-12-09)
+
+`npm run balance:mission` (tablo), `-- checks` (kontroller), `-- trace <bot>` (fırtına izi), `-- fixture` (tamamlanmış
+sistem kaydını yeniden üretir). Botlar `tests/fixtures/complete-save.json`'dan başlar (greedy-noclick, 7:41'de bitmiş
+sistem, gelir 26,1T/sn), gerçek kredi ve araştırma süresiyle hazırlanır ve fırtınayı ×1'de uçar.
+
+| Bot | Hazırlık | Düğüm | Not | Bilim | Safe Mode | Min. Integrity | Elle komut | Harcama |
+|---|--:|:-:|:-:|--:|:-:|--:|--:|--:|
+| prepared | 18:15 | 4 | S | %95 | 0 | 47 | 9 | 21,5 Qa |
+| unprepared | 9:20 | 8 | C | %76 | 3 | 1 | 24 | 11,5 Qa |
+| hands-off | 25:30 | 4 | S | %99 | 0 | 98 | 0 | 26,5 Qa |
+| minimal | 5:30 | 5 | B | %76 | 2 | 0 | 22 | 5,5 Qa |
+| hardened | 21:45 | 4 | A | %88 | 0 | 42 | 7 | 27,0 Qa |
+| big-probe | 29:45 | 8 | S | %93 | 0 | 1 | 12 | 39,5 Qa |
+| slow-hands | 15:05 | 4 | S | %94 | 0 | 15 | 9 | 16,5 Qa |
+
+Kontroller: makul hazırlık ≤ 45 dk; `prepared` ilk denemede ≥ B; `unprepared` 1–3 Safe Mode ile biter; `hands-off`
+≥ A; `minimal` S alamaz; `prepared` ile `hands-off` arası ≤ 15 puan; her bot biter. 12 tohumda `prepared` ve
+`hands-off` 12/12 S, `hardened` 12/12 A (kalkanın ısı bedeli güvenli konumda saati kısıyor: bilinçli trade-off).
+
+Ayar geçmişi: hedefe göre not büyük sondalara bedava S veriyordu → sakin referansa göre not (D-050); güvenli konumda
+ısı etkisizdi → ortam +90 °C; SSR'da kalan veri notu %89'da kesiyordu → fırtına sonunda sayılır; tek tohumda şanslı
+hazırlıksız bot → Safe Mode kademe cezası; SEU/SEFI tehlikesi ×1,2, SEL hasarı 1,5 → 1,0, Safe Mode zayıflaması
+%10/%30 → %15/%45 (hazırlıksız sondayı 3–5 yerine 2–4 Safe Mode'a indirdi).
 
 # Phase 0 kaydı
 

@@ -12,6 +12,8 @@ import { ENCYCLOPEDIA } from '../core/content/encyclopedia.ts';
 import type { Lang } from './index.ts';
 import { TR_ACHIEVEMENTS, TR_BOARD_COLORS, TR_EVENTS, TR_PERKS, TR_RESEARCH, TR_UPGRADES } from './content-tr.ts';
 import { TR_ENCYCLOPEDIA } from './ency-tr.ts';
+import { MISSION_UPGRADES, STORM_EVENTS } from '../core/content/mission.ts';
+import { TR_MISSION_UPGRADES, TR_STORM_EVENTS } from './mission-tr.ts';
 
 type Obj = Record<string, unknown>;
 const originals = new WeakMap<object, Obj>();
@@ -35,6 +37,8 @@ export function applyContentLanguage(lang: Lang): void {
   for (const u of CATALOGUE) patch(u, ['name', 'desc', 'tradeoff', 'levelNames'], pick(TR_UPGRADES, u.id));
   for (const r of RESEARCH) patch(r, ['name', 'desc'], pick(TR_RESEARCH, r.id));
   for (const e of EVENTS) patch(e, ['name', 'fix', 'prevention', 'desc'], pick(TR_EVENTS, e.id));
+  for (const u of MISSION_UPGRADES) patch(u, ['name', 'desc', 'tradeoff', 'levelNames'], pick(TR_MISSION_UPGRADES, u.id));
+  for (const e of STORM_EVENTS) patch(e, ['name', 'fix', 'prevention', 'desc'], pick(TR_STORM_EVENTS, e.id));
   for (const a of ACHIEVEMENTS) patch(a, ['name', 'desc'], pick(TR_ACHIEVEMENTS, a.id));
   for (const p of PERKS) patch(p, ['name', 'desc'], pick(TR_PERKS, p.id));
   for (const e of ENCYCLOPEDIA) patch(e, ['title', 'short', 'body', 'inGame'], pick(TR_ENCYCLOPEDIA, e.id));

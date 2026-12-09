@@ -9,6 +9,7 @@ import { RESEARCH_BY_ID } from '../core/content/research.ts';
 import { EVENT_BY_ID } from '../core/content/events.ts';
 import { t } from '../i18n/index.ts';
 import { logText, researchUnlocks } from '../i18n/log.ts';
+import { WAVES } from '../core/content/mission.ts';
 
 export class Feedback {
   private seen = 0;
@@ -41,6 +42,7 @@ export class Feedback {
     const audio = store.audio;
     const m = l.m;
     const text = logText(l);
+    if (m?.k === 'mission' || m?.k === 'wave' || m?.k === 'grade' || m?.k === 'flight') { this.mission(l); return; }
     switch (l.kind) {
       case 'era': {
         if (m?.k === 'complete') store.toast({ kind: 'era', title: t.toast.systemComplete, text }, 7000);
@@ -82,6 +84,40 @@ export class Feedback {
       }
       default:
         break;
+    }
+  }
+
+  /** Final mission entries: the storm phases and big moments get a toast, faults on board only a sound. */
+  private mission(l: LogEntry): void {
+    const { store } = this;
+    const audio = store.audio;
+    const m = l.m!;
+    const T = t.mission;
+    if (m.k === 'wave') {
+      const w = WAVES[m.wave];
+      if (w) store.toast({ kind: 'warning', title: T.waves[w.id], text: T.waveText[w.id] }, 6000);
+      audio.play('alert');
+    } else if (m.k === 'flight') {
+      if (m.ev === 'event' || m.ev === 'burned' || m.ev === 'failover') audio.play('alert');
+      if (m.ev === 'burned' || m.ev === 'failover') store.toast({ kind: 'warning', title: T.hud, text: logText(l) }, 5000);
+      if (m.ev === 'fixed' || m.ev === 'autoFixed') audio.play('fix');
+    } else if (m.k === 'grade') {
+      audio.play('era');
+      store.setUi({ ending: true });
+    } else if (m.k === 'mission') {
+      switch (m.key) {
+        case 'accepted':
+        case 'launch':
+          store.toast({ kind: 'era', title: T.title, text: logText(l) }, 6000);
+          break;
+        case 'storm':
+        case 'safe':
+          store.toast({ kind: 'warning', title: m.key === 'safe' ? T.safeTitle : T.storm, text: logText(l) }, 6000);
+          audio.play('alert');
+          break;
+        default:
+          break;
+      }
     }
   }
 }

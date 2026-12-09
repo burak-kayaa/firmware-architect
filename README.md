@@ -14,8 +14,10 @@ darboğaz yaratır. Oyuncu bunları donanım ya da firmware ile çözer.
 
 ## Durum
 
-**v1.0: oyunun tamamı oynanabilir.** 6 çağ, 87 yükseltme (225 seviye), 40 araştırma, otomasyon, 9 sistem olayı,
-33 başarım, prestij (9 perk), 47 girdilik ansiklopedi, çevrimdışı ilerleme, ×1/×3/×10 hız, PWA ve tek dosyalık sürüm.
+**v1.0: oyunun tamamı oynanabilir.** 6 çağ, 87 yükseltme (225 seviye), 43 araştırma, otomasyon, 9 sistem olayı,
+40 başarım, prestij (10 perk), 55 girdilik ansiklopedi, çevrimdışı ilerleme, ×1/×3/×10 hız, PWA ve tek dosyalık sürüm.
+Sistemi tamamlayan oyuncuyu isteğe bağlı bir son görev bekler: ASIC'ini bir derin uzay sondasında uçurup bir güneş
+fırtınasını atlatmak ([Final Mission: Carrington](docs/MISSION_CARRINGTON.md)).
 Doğrulama ve bilinen eksikler: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 | Hız | Bitirme süresi (bot simülasyonu, gerçek zaman) |
@@ -58,9 +60,10 @@ npm run preview        # dist/ klasörünü yerelde sunar
 
 ```bash
 npm run typecheck      # tsc --noEmit (strict)
-npm test               # Vitest: simülasyon, ekonomi, kayıt, ilerleme, içerik, yerleşim (91 test)
+npm test               # Vitest: simülasyon, ekonomi, kayıt, ilerleme, içerik, yerleşim, son görev
 npm run balance        # headless bot simülasyonu: pacing tablosu (diğer modlar: tools/balance/run.ts başlığı)
 npm run balance -- checks   # denge kontrolleri, başarısızlıkta çıkış kodu 1
+npm run balance:mission     # son görev botları (-- checks, -- trace <bot>, -- fixture)
 npm run e2e            # Chromium'da uçtan uca smoke test (önce iki build de alınmalı)
 npm run e2e:shots      # aynısı + docs/screenshots/ ekran görüntüleri
 npm run check          # hepsi sırayla: typecheck, test, denge, iki build, e2e
@@ -77,9 +80,9 @@ E2E testi `playwright-core` ile sistemdeki Chromium'u kullanır (varsayılan `/u
 src/
   core/sim/       saf simülasyon modeli: stat pipeline, kapasiteler, darboğaz, waterfall kayıp dağılımı
   core/game/      oyun durumu, satın alma, araştırma, zaman entegrasyonu, çevrimdışı, otomasyon, olaylar, prestij, kayıt
-  core/content/   veri: yükseltmeler, araştırmalar, olaylar, başarımlar, perk'ler, ansiklopedi
+  core/content/   veri: yükseltmeler, araştırmalar, olaylar, başarımlar, perk'ler, ansiklopedi, son görev
   app/            tarayıcı tarafı: store, aksiyonlar, oyun döngüsü, sekme kilidi, PWA kaydı, ses/bildirim eşlemesi
-  render/         320×180 pixel-art kart: yerleşim (saf), çizim, palet, 5×7 font
+  render/         320×180 pixel-art kart: yerleşim (saf), çizim, palet, 5×7 font; son görevin sonda sahnesi
   audio/          WebAudio ile üretilen efektler ve müzik (ses dosyası yok)
   ui/             Preact bileşenleri ve stiller
 tools/            denge simülatörü, e2e smoke test, ikon ve doküman üreticileri
@@ -93,4 +96,4 @@ docs/             tasarım ve teknik dokümanlar: başlangıç noktası docs/REA
 [docs/README.md](docs/README.md) bütün dokümanları listeler. Kısa yol:
 [GAME_DESIGN](docs/GAME_DESIGN.md), [SIMULATION_MODEL](docs/SIMULATION_MODEL.md),
 [CONTENT](docs/CONTENT.md) (üretilmiş içerik referansı), [TECHNICAL_DESIGN](docs/TECHNICAL_DESIGN.md),
-[BALANCING](docs/BALANCING.md), [DECISIONS](docs/DECISIONS.md).
+[BALANCING](docs/BALANCING.md), [DECISIONS](docs/DECISIONS.md), [MISSION_CARRINGTON](docs/MISSION_CARRINGTON.md) (son görev).

@@ -18,6 +18,9 @@ import { CATEGORY_COLOR, CATEGORY_ICON, Icon } from './icons.tsx';
 import { n, payback, rate, readyIn } from './helpers.ts';
 import { t } from '../i18n/index.ts';
 import { BoardPeek } from './BoardPeek.tsx';
+import { MissionPanel } from './MissionPanel.tsx';
+import { missionOffered } from '../core/game/mission.ts';
+import { researchUnlocks } from '../i18n/log.ts';
 
 export function StorePanel() {
   const store = useGame();
@@ -25,6 +28,8 @@ export function StorePanel() {
   const tab = store.ui.storeTab;
   const researchOpen = RESEARCH.some((r) => researchVisible(s, r));
   const autoOpen = isDiscovered(s, 'automation');
+  const missionOpen = s.mission !== null || missionOffered(s);
+  const flightAlert = (s.mission?.events.length ?? 0) > 0 || s.mission?.phase === 'safe' || (s.mission !== null && s.mission.phase === 'done' && !s.mission.endingSeen);
   const availableResearch = researchOpen ? RESEARCH.filter((r) => researchAvailable(s, r) && canStartResearch(s, r.id) === null).length : 0;
   return (
     <div class="column col-store">
@@ -38,9 +43,14 @@ export function StorePanel() {
             </button>
           )}
           {autoOpen && <button class="tab" role="tab" aria-selected={tab === 'automation'} onClick={() => store.setUi({ storeTab: 'automation' })}>{t.store.automation}</button>}
+          {missionOpen && (
+            <button class="tab tab-mission" role="tab" aria-selected={tab === 'mission'} onClick={() => store.setUi({ storeTab: 'mission' })}>
+              <Icon name="probe" size={12} /> {t.mission.tab} {(s.mission === null || flightAlert) && <span class="count hot num">!</span>}
+            </button>
+          )}
         </div>
-        {tab === 'upgrades' || (!researchOpen && tab === 'research') || (!autoOpen && tab === 'automation') ? <Upgrades />
-          : tab === 'research' ? <Research /> : <Automation />}
+        {tab === 'upgrades' || (!researchOpen && tab === 'research') || (!autoOpen && tab === 'automation') || (!missionOpen && tab === 'mission') ? <Upgrades />
+          : tab === 'research' ? <Research /> : tab === 'mission' ? <MissionPanel /> : <Automation />}
       </section>
     </div>
   );
@@ -323,7 +333,7 @@ function Research() {
 
 /** A completed project: a compact row that keeps its place in its era and shows what it unlocked. */
 function DoneResearchCard({ r }: { r: ResearchDef }) {
-  const unlocks = CATALOGUE.filter((d) => d.research === r.id).map((d) => d.name);
+  const unlocks = researchUnlocks(r.id);
   return (
     <article class="rs-done" aria-label={`${r.name}: ${t.store.doneTag}`} title={r.desc}>
       <Icon name="ok" class="up" />
@@ -338,7 +348,7 @@ function ResearchCard({ r, income, speed, locked = false }: { r: ResearchDef; in
   const store = useGame();
   const s = store.state;
   const err = locked ? 'unavailable' : canStartResearch(s, r.id);
-  const unlocks = CATALOGUE.filter((d) => d.research === r.id).map((d) => d.name);
+  const unlocks = researchUnlocks(r.id);
   const missing = [
     ...(r.requires ?? []).filter((id) => !researchDone(s, id)).map((id) => RESEARCH_BY_ID[id]?.name ?? id),
     ...(r.requiresUpgrades ?? []).filter((q) => (s.levels[q.id] ?? 0) < (q.level ?? 1)).map((q) => `${UPGRADE_BY_ID[q.id]?.name ?? q.id}${(q.level ?? 1) > 1 ? ` L${q.level}` : ''}`),

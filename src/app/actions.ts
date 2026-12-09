@@ -14,6 +14,25 @@ import type { GameStore } from './store.ts';
 import { t, type Lang } from '../i18n/index.ts';
 import { log } from '../i18n/log.ts';
 import { applyLanguage, saveLanguage } from './language.ts';
+import {
+  acceptMission, buildSpare, buyMissionUpgrade, flightLevels, launch, resumeFromSafe, sendFix, setConfig, type MissionBuyError,
+} from '../core/game/mission.ts';
+import { MISSION_UPGRADE_BY_ID } from '../core/content/mission.ts';
+
+export function missionBuyErrorText(state: GameState, id: string, e: MissionBuyError): string {
+  const def = MISSION_UPGRADE_BY_ID[id];
+  const E = t.mission.errors;
+  switch (e) {
+    case 'research': return E.research(RESEARCH_BY_ID[def?.research ?? '']?.name ?? t.errors.unknownResearch);
+    case 'requirements': {
+      const L = flightLevels(state);
+      const reqs = (def?.requires ?? []).filter((r) => (L[r.id] ?? 0) < (r.level ?? 1))
+        .map((r) => `${MISSION_UPGRADE_BY_ID[r.id]?.name ?? UPGRADE_BY_ID[r.id]?.name ?? r.id}${(r.level ?? 1) > 1 ? ` L${r.level}` : ''}`);
+      return reqs.length ? t.errors.requires(reqs) : E.requirements;
+    }
+    default: return E[e] as string;
+  }
+}
 
 export function purchaseErrorText(state: GameState, id: string, e: PurchaseError): string {
   const def = UPGRADE_BY_ID[id];
@@ -205,6 +224,72 @@ export class Actions {
   perk(id: string): void {
     if (buyPerk(this.s, id)) { this.audio.play('unlock'); this.save(); this.store.notify(); }
     else this.audio.play('error');
+  }
+
+  // ---- final mission ----
+  acceptMission(): void {
+    this.audio.unlock();
+    if (acceptMission(this.s)) {
+      this.audio.play('era');
+      this.store.setUi({ storeTab: 'mission' });
+      this.save();
+    }
+  }
+
+  setFlightConfig(id: string, level: number): void {
+    if (setConfig(this.s, id, level)) { this.audio.play('click'); this.store.notify(); }
+  }
+
+  missionUpgrade(id: string): void {
+    this.audio.unlock();
+    const err = buyMissionUpgrade(this.s, id);
+    if (err) {
+      this.audio.play('error');
+      this.store.toast({ kind: 'warning', title: MISSION_UPGRADE_BY_ID[id]?.name ?? id, text: missionBuyErrorText(this.s, id, err) }, 3500);
+      return;
+    }
+    const m = this.s.mission!;
+    if (m.phase === 'prep' || m.phase === 'safe') log(this.s, 'install', { k: 'ota', ev: 'applied', id });
+    this.audio.play(MISSION_UPGRADE_BY_ID[id]?.firmware ? 'installFw' : 'install');
+    this.save();
+    this.store.notify();
+  }
+
+  /** Launch: asks first, because the hardware is frozen afterwards. */
+  launch(confirmed = false): void {
+    this.audio.unlock();
+    if (!confirmed) { this.store.setUi({ modal: { kind: 'confirm-launch' } }); return; }
+    if (launch(this.s) === null) {
+      this.audio.play('era');
+      this.store.setUi({ modal: null, benchView: 'probe', mobileTab: 'board' });
+      this.save();
+    } else {
+      this.audio.play('error');
+      this.store.setUi({ modal: null });
+    }
+  }
+
+  sendFix(eventId: string): void {
+    this.audio.unlock();
+    if (sendFix(this.s, eventId)) { this.audio.play('fix'); this.store.notify(); }
+    else this.audio.play('error');
+  }
+
+  resumeFromSafe(): void {
+    if (resumeFromSafe(this.s)) { this.audio.play('unlock'); this.store.notify(); }
+  }
+
+  buildSpare(confirmed = false): void {
+    if (!confirmed) { this.store.setUi({ modal: { kind: 'confirm-spare' } }); return; }
+    if (buildSpare(this.s)) { this.audio.play('install'); this.save(); }
+    else this.audio.play('error');
+    this.store.setUi({ modal: null });
+  }
+
+  showEnding(on: boolean): void {
+    const m = this.s.mission;
+    if (!on && m) { m.endingSeen = true; this.save(); }
+    this.store.setUi({ ending: on });
   }
 
   exportCode(): string {

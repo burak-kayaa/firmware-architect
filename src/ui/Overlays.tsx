@@ -1,6 +1,9 @@
 // Start screen, offline report, toasts, the bottleneck banner and the other-tab lock screen.
 
-import { useRef, useState } from 'preact/hooks';
+import { Fragment } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { createProbeRenderer } from '../render/probe.ts';
+import { H, W } from '../render/layout.ts';
 import { snapshotOf } from '../core/game/engine.ts';
 import { namesOf, RESOURCE_NAMES } from '../core/game/diagnostics.ts';
 import { RESOURCES } from '../core/sim/model.ts';
@@ -165,6 +168,75 @@ export function LockedOut({ onPlayHere }: { onPlayHere: () => void }) {
           <p>{t.locked.text}</p>
         </div>
         <div class="modal-foot"><button class="btn btn-primary" onClick={onPlayHere}>{t.locked.play}</button></div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the ending (final mission)
+/** The probe drifts out of the heliosphere while the uptime counter runs; then the journey in numbers. */
+export function Ending() {
+  const store = useGame();
+  const s = store.state;
+  const m = s.mission;
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [skipped, setSkipped] = useState(false);
+  useEffect(() => {
+    const canvas = ref.current!;
+    const r = createProbeRenderer(canvas);
+    let t0 = 0;
+    const off = store.loop.onFrame((dt) => {
+      t0 += dt;
+      r.draw(store.state, dt, 'ending');
+      setElapsed((prev) => (Math.floor(t0 * 4) !== Math.floor(prev * 4) ? t0 : prev));
+    });
+    r.draw(store.state, 0, 'ending');
+    return () => { off(); r.destroy(); };
+  }, [store]);
+  if (!m || m.phase !== 'done') return null;
+  const T = t.mission;
+  const reduced = s.settings.reducedMotion;
+  const k = reduced || skipped ? 99 : elapsed;
+  // uptime: one real second is 41 days of flight; distance grows from 1 AU towards the heliopause (~120 AU)
+  const days = Math.floor(k * 41);
+  const au = Math.min(160, 1 + k * 3.2);
+  const era = Math.max(...Object.keys(s.stats.eraReachedAt).map(Number));
+  const close = (next: boolean) => {
+    store.actions.showEnding(false);
+    store.setUi(next ? { modal: { kind: 'generation' } } : { benchView: 'probe' });
+  };
+  const rows: [string, string][] = [
+    [T.endRows.eras, `${era} · ${t.eras[era]}`],
+    [T.endRows.ops, n(s, s.allTimeOps)],
+    [T.endRows.bottlenecks, String(s.stats.bottlenecksSolved)],
+    [T.endRows.events, String(s.stats.eventsTotal)],
+    [T.endRows.grade, `${m.grade ?? '—'} · ${m.grade ? T.gradeText[m.grade] : ''}`],
+    [T.endRows.science, fmtPct(m.ratio)],
+    [T.endRows.commands, String(m.manual)],
+    [T.endRows.time, fmtDuration(s.stats.gameTime)],
+  ];
+  return (
+    <div class="ending" role="dialog" aria-modal="true" aria-labelledby="ending-title">
+      <canvas ref={ref} class="ending-canvas" width={W} height={H} aria-hidden="true" />
+      <div class="ending-text">
+        <h1 id="ending-title" class={`fade ${k > 0.5 ? 'in' : ''}`}>{T.endPassed}</h1>
+        <p class={`fade ${k > 3 ? 'in' : ''}`}>
+          {T.endUptime} <span class="num ending-uptime">{T.years(Math.floor(days / 365), days % 365)}</span>
+        </p>
+        <p class={`fade ${k > 6 ? 'in' : ''} num`}>{T.endDistance(au.toFixed(1))}</p>
+        <p class={`fade ending-still ${k > 9 ? 'in' : ''}`}>{T.endStill}</p>
+        <div class={`fade ending-journey ${k > 13 ? 'in' : ''}`}>
+          <h2>{T.endJourney}</h2>
+          <p class="muted">{T.endFrom}</p>
+          <dl class="report">{rows.map(([a, b]) => <Fragment key={a}><dt>{a}</dt><dd class="num">{b}</dd></Fragment>)}</dl>
+          <p class="muted">{T.endTo}</p>
+          <div class="ending-actions">
+            <button class="btn btn-primary" onClick={() => close(true)}>{T.endNext}</button>
+            <button class="btn" onClick={() => close(false)}>{T.endStay}</button>
+          </div>
+        </div>
+        {k <= 13 && <button class="btn btn-quiet btn-small ending-skip" onClick={() => setSkipped(true)}>{t.mission.endSkip}</button>}
       </div>
     </div>
   );

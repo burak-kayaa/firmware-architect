@@ -471,6 +471,9 @@ export const TR_RESEARCH: Record<string, NameDesc> = {
   r_heterogeneous: { name: 'Heterojen Hesaplama', desc: 'CPU, DSP, FPGA ve NPU’lar için tek bir zamanlayıcı.' },
   r_autonomy: { name: 'Otonom Optimizasyon', desc: 'Kendini ayarlayan bir sistem.' },
   r_asic: { name: 'Özel Silikon', desc: 'Kendi yongamı tasarlamak. Özel ASIC’i açar.' },
+  r_radiation: { name: 'Radyasyon Etkileri Mühendisliği', desc: 'Parçacıkların silikonda nasıl bit çevirdiği, kilitlediği ve yaktığı; ve bunun nasıl önleneceği.' },
+  r_deep_space_comms: { name: 'Derin Uzay Haberleşmesi', desc: 'Antenler, link bütçeleri ve Dünya görünene kadar veriyi saklamak.' },
+  r_fdir: { name: 'Uzay Aracı Özerkliği', desc: 'Kendini teşhis edip onaran bir uzay aracı; çünkü Dünya yardım için fazla uzakta.' },
 };
 
 export const TR_EVENTS: Record<string, EventText> = {
@@ -555,6 +558,13 @@ export const TR_ACHIEVEMENTS: Record<string, NameDesc> = {
   custom_silicon: { name: 'Özel Silikon', desc: 'Kendi ASIC’ini üretime gönder: sistem tamamlandı.' },
   next_generation: { name: 'Yeni Nesil', desc: 'Sistemi yeni bir silikon nesli üzerinde yeniden kur.' },
   scholar: { name: 'Âlim', desc: 'Tüm araştırma projelerini tamamla.' },
+  first_light: { name: 'İlk Işık', desc: 'Sondayı fırlat.' },
+  carrington_survivor: { name: 'Carrington’dan Sağ Çıkan', desc: 'Sondayı güneş fırtınasından geçir.' },
+  autonomous_flight: { name: 'Özerk Uçuş', desc: 'Elle tek bir komut göndermeden fırtınayı atlat.' },
+  zero_downtime: { name: 'Sıfır Kesinti', desc: 'Tek bir işlemci kilitlenmesi yaşamadan fırtınayı atlat.' },
+  rad_hard: { name: 'Rad-hard', desc: 'Son görevi S notuyla bitir.' },
+  lean_machine: { name: 'Yalın Makine', desc: 'Fırtınayı temel 45 W RTG ile atlat.' },
+  solar_maximum: { name: 'Güneş Maksimumu', desc: 'Flight Heritage 5’e ulaş.' },
 };
 
 export const TR_BOARD_COLORS: Record<string, string> = {
@@ -571,4 +581,5 @@ export const TR_PERKS: Record<string, NameDesc> = {
   hands_on: { name: 'Uygulamalı Hata Ayıklama', desc: 'Elle işlemler seviye başına 2 kat daha değerli.' },
   seed_funding: { name: 'Tohum Yatırım', desc: 'Her nesle krediyle başla: 1K, 100K, 10M, 1B.' },
   reference_design: { name: 'Referans Tasarım', desc: 'Kanıtlanmış yazılımla başla: S1 kesmeler + durum makinesi, S2 + watchdog ve DMA’ya hazır 32 bit MCU, S3 + RTOS.' },
+  flight_heritage: { name: 'Flight Heritage', desc: 'Son görevi atlatarak kazanılır: seviye başına +%10 gelir ve %10 daha az arıza. Her seviye bir sonraki fırtınayı da güçlendirir.' },
 };

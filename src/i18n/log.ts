@@ -6,6 +6,7 @@ import { CATALOGUE, UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { RESEARCH_BY_ID } from '../core/content/research.ts';
 import { EVENT_BY_ID } from '../core/content/events.ts';
 import { ACHIEVEMENT_BY_ID } from '../core/content/achievements.ts';
+import { FLIGHT_EVENT_BY_ID, MISSION_UPGRADE_BY_ID, MISSION_UPGRADES, WAVES } from '../core/content/mission.ts';
 import { t } from './index.ts';
 
 /** "Name: level name", "Name L3" or just "Name" for the level an upgrade has reached. */
@@ -37,12 +38,50 @@ export function renderLog(m: LogMsg): string | null {
     case 'imported': return t.log.imported;
     case 'pause': return t.log.paused;
     case 'resume': return t.log.resumed;
+    case 'mission': return missionLog(m.key, m.v ?? 0);
+    case 'wave': return WAVES[m.wave] ? t.mission.log.wave(t.mission.waves[WAVES[m.wave].id]) : null;
+    case 'flight': {
+      const e = FLIGHT_EVENT_BY_ID[m.id];
+      if (!e) return null;
+      const L = t.mission.log;
+      switch (m.ev) {
+        case 'event': return L.event(e.name, e.desc);
+        case 'fixed': return L.fixed(e.name);
+        case 'autoFixed': return L.autoFixed(e.name);
+        case 'resolved': return L.resolved(e.name);
+        case 'sent': return L.sent(e.fix);
+        case 'burned': return L.burned;
+        case 'failover': return L.failover;
+      }
+      return null;
+    }
+    case 'ota': {
+      const u = MISSION_UPGRADE_BY_ID[m.id];
+      if (!u) return null;
+      return m.ev === 'sent' ? t.mission.log.otaSent(u.name) : t.mission.log.otaApplied(u.name);
+    }
+    case 'grade': return t.mission.log.grade(m.grade, m.pct);
     default: return null;
   }
 }
 
 export function researchUnlocks(id: string): string[] {
-  return CATALOGUE.filter((d) => d.research === id).map((d) => d.name);
+  return [...CATALOGUE, ...MISSION_UPGRADES].filter((d) => d.research === id).map((d) => d.name);
+}
+
+function missionLog(key: string, v: number): string | null {
+  const L = t.mission.log;
+  switch (key) {
+    case 'accepted': return L.accepted;
+    case 'launch': return L.launch;
+    case 'storm': return L.storm;
+    case 'safe': return L.safe(v);
+    case 'resume': return L.resume(v);
+    case 'spare': return L.spare;
+    case 'heritage': return L.heritage(v);
+    case 'apBonus': return L.apBonus(v);
+    default: return null;
+  }
 }
 
 /** Text of a log entry in the current language. */

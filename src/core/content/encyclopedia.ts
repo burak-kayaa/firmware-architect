@@ -337,6 +337,63 @@ export const ENCYCLOPEDIA: EncyclopediaEntry[] = [
     unlock: { upgrades: ['custom_asic'] },
   },
   // ---------------------------------------------------------------- the game itself
+  // ---------------------------------------------------------------- the final mission
+  {
+    id: 'carrington', title: 'The Carrington Event', topic: 'reliability',
+    short: 'In 1859 a solar storm lit up the sky near the equator and made telegraph lines spark.',
+    body: 'On 1 September 1859 Richard Carrington watched a white-light flare on the Sun. About 17 hours later a coronal mass ejection hit Earth: auroras were seen in the Caribbean and telegraph operators got shocks. A storm of that size today would threaten satellites and power grids; in 2012 one crossed Earth\'s orbit a week after Earth had passed. Spacecraft are designed for such storms, because nobody can repair a probe in deep space.',
+    inGame: 'The final mission storm lasts 12 minutes: a warning, protons, latch-ups, a safe attitude, the shock front and recovery. Flux, light delay and the timeline are compressed so the storm fits in one sitting.',
+    unlock: { research: ['r_radiation', 'r_deep_space_comms', 'r_fdir'] },
+  },
+  {
+    id: 'single_event_effects', title: 'Single Event Effects', topic: 'reliability',
+    short: 'One particle, one strike: a flipped bit (SEU), a latched circuit (SEL) or a hung processor (SEFI).',
+    body: 'A high-energy proton or heavy ion leaves a trail of charge in silicon. If it lands on a memory cell or flip-flop, a bit flips: a single event upset. If it triggers the parasitic thyristor in CMOS, the chip shorts its supply until power is removed: a latch-up, which can destroy the part. If it hits a control register, the processor hangs: a functional interrupt. Shielding stops part of the flux; the rest has to be survived by design.',
+    inGame: 'SEU, SEL and SEFI are the storm events. Their rate grows with the flux, the shielding, the hardening, your reliability upgrades and the square root of the node count. An unfixed latch-up burns its node out for the rest of the mission.',
+    unlock: { research: ['r_radiation'] },
+  },
+  {
+    id: 'tmr', title: 'Triple Modular Redundancy', topic: 'reliability',
+    short: 'Do everything three times and let a voter pick the majority. One upset is always outvoted.',
+    body: 'TMR triplicates a circuit or a computation and compares the three results. A single error loses the vote and never reaches the output. It is standard in FPGAs and processors that fly in space. The price is area, power and, in software, time; selective TMR protects only the critical paths.',
+    inGame: 'Selective TMR halves radiation faults for 40 % more CPU cycles. Full TMR cuts them to an eighth for 3x the cycles and more logic power. CPU headroom on the probe decides whether you can afford it.',
+    unlock: { research: ['r_radiation'] },
+  },
+  {
+    id: 'scrubbing', title: 'Memory Scrubbing', topic: 'memory',
+    short: 'Read every memory word in the background and correct it before a second upset makes it uncorrectable.',
+    body: 'ECC can correct one flipped bit per word, but not two. In a radiation environment flips accumulate, so a scrubber walks through memory, reads each word and writes the corrected value back. The scrub rate is chosen so that a second hit in the same word between two passes is very unlikely.',
+    inGame: 'Memory Scrubbing makes single event upsets 60 % rarer for 10 % more memory traffic. It is firmware, so it can still be sent to the probe after launch.',
+    unlock: { research: ['r_fdir'] },
+  },
+  {
+    id: 'rtg', title: 'Radioisotope Thermoelectric Generators', topic: 'energy',
+    short: 'Plutonium-238 decay heat turned into electricity: steady power for decades, far from the Sun.',
+    body: 'Beyond Mars sunlight is too weak for practical solar panels. An RTG uses thermocouples to turn the heat of decaying plutonium-238 into a few hundred watts. Voyager\'s RTGs have powered it since 1977; their output falls by a few watts a year, so instruments are switched off one by one.',
+    inGame: 'The probe starts with a 45 W budget instead of the 500 W ground supply. RTG upgrades raise it to 130 W. Fly fewer nodes or accelerators if the budget is short: an overloaded supply throttles the clock.',
+    unlock: { research: ['r_radiation', 'r_deep_space_comms', 'r_fdir'] },
+  },
+  {
+    id: 'deep_space', title: 'Deep Space Communication', topic: 'communication',
+    short: 'Big antennas, weak signals and light that takes hours: deep-space links are slow and delayed.',
+    body: 'Signal strength falls with the square of the distance, so probes use high-gain antennas and Earth uses 70 m dishes. Ka-band carries more data than X-band, and laser terminals more still. Light needs over 20 hours to reach Voyager 1, so every command is a letter that arrives long after it was sent. Probes record data when Earth is out of view and play it back later.',
+    inGame: 'The probe\'s downlink starts at 10 MB/s and falls to 60 % during the storm as the probe moves away. Commands arrive after a 5 to 40 second light delay (compressed from hours). The recorder keeps data through blackouts.',
+    unlock: { research: ['r_deep_space_comms'] },
+  },
+  {
+    id: 'fdir', title: 'FDIR', topic: 'reliability',
+    short: 'Fault Detection, Isolation and Recovery: the spacecraft diagnoses and repairs itself.',
+    body: 'When a round trip to Earth takes hours, the spacecraft has to react on its own. FDIR software watches every subsystem, isolates a failing unit, switches to a redundant one and, if all else fails, enters safe mode: instruments off, antenna to Earth, waiting for instructions.',
+    inGame: 'FDIR clears every storm event on board within 2 seconds, regardless of light delay, and halves processor hangs. Safe mode is what happens when Mission Integrity reaches zero.',
+    unlock: { research: ['r_fdir'] },
+  },
+  {
+    id: 'rad_hard', title: 'Radiation-hardened Design', topic: 'reliability',
+    short: 'Special processes and cell designs make chips immune to latch-up and resistant to upsets.',
+    body: 'Rad-hard chips use insulating substrates (silicon on insulator), larger transistors, guard rings and hardened flip-flops. They hardly latch up and flip far fewer bits, but they lag commercial chips by years in speed and use more power. Space hardware is often a decade behind the consumer state of the art for this reason.',
+    inGame: 'A rad-hard re-spin of your ASIC cuts radiation faults to 35 % and latch-ups to 30 %, but the clock drops by 25 % and every cycle costs 40 % more energy.',
+    unlock: { research: ['r_radiation'] },
+  },
   {
     id: 'offline', title: 'Running Unattended', topic: 'game',
     short: 'Your system keeps working while you are away, at reduced efficiency.',

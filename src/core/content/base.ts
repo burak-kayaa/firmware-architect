@@ -72,6 +72,7 @@ export const BASE: Stats = {
   'link.uartBaud': 9600,
   'link.spiMbps': 0,
   'link.mult': 1,               // temporary event modifier
+  'link.dsMBps': 0,             // deep-space downlink, MB/s (final mission only)
   'net.mbps': 0,                // fieldbus / network line rate
   'net.eff': 0.5,               // payload share of the line rate
   'net.overhead': 0.1,          // extra coordination bytes per op per additional node
@@ -104,6 +105,14 @@ export const BASE: Stats = {
   'rel.faultBase': 0,           // fault rate (bit flips, corrupted frames, resets)
   'rel.faultMult': 1,
   'rel.extraLoss': 0,           // temporary event modifier
+  // ---- space environment (final mission; neutral on the ground) ----
+  'env.flux': 0,                // solar particle flux, 0 = none (ground), 1 = storm peak
+  'env.shield': 1,              // share of the flux that reaches the silicon
+  'rel.stormFault': 0.3,        // fault rate per unit of flux reaching unhardened silicon
+  'rel.stormMult': 1,           // radiation hardening (rad-hard process, TMR)
+  'rel.latchMult': 1,           // latch-up susceptibility
+  'rel.scrub': 1,               // single-event-upset rate in memory (scrubbing lowers it)
+  'mission.ssr': 0,             // solid-state recorder: data survives downlink outages
   // ---- economy / meta ----
   'econ.incomeMult': 1,
   'econ.outage': 0,             // 1 = system down (watchdog reset event)
@@ -114,6 +123,8 @@ export const BASE: Stats = {
   'auto.buyProd': 0,
   'auto.buyInfra': 0,
   'auto.faultRecovery': 0,
+  'auto.fdir': 0,               // onboard fault detection, isolation and recovery (final mission)
+  'auto.latchup': 0,            // latch-up protection power-cycles a latched node by itself
   'auto.research': 0,
   'rnd.slots': 1,
   'rnd.speed': 1,

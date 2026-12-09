@@ -10,6 +10,8 @@ import { ACHIEVEMENTS, BOARD_COLORS } from '../src/core/content/achievements.ts'
 import { PERKS } from '../src/core/content/prestige.ts';
 import { ENCYCLOPEDIA, entryForUpgrade } from '../src/core/content/encyclopedia.ts';
 import { RESOURCES, modsAt, rawCost, type Mod } from '../src/core/sim/model.ts';
+import { FLIGHT_EVENTS, MISSION_ENTRY, MISSION_UPGRADES, SPACE_ENV, STORM_EVENTS, STORM_S, WAVES } from '../src/core/content/mission.ts';
+import { ENTRY_BY_ID } from '../src/core/content/encyclopedia.ts';
 
 const unique = (xs: string[]) => new Set(xs).size === xs.length;
 const allMods = (): { where: string; mod: Mod }[] => {
@@ -17,6 +19,8 @@ const allMods = (): { where: string; mod: Mod }[] => {
   for (const d of CATALOGUE) for (let l = 1; l <= d.maxLevel; l++) for (const mod of modsAt(d, l)) out.push({ where: `${d.id} L${l}`, mod });
   for (const p of PERKS) for (let l = 1; l <= p.maxLevel; l++) for (const mod of p.mods(l)) out.push({ where: `perk ${p.id} L${l}`, mod });
   for (const e of EVENTS) for (const mod of e.mods) out.push({ where: `event ${e.id}`, mod });
+  for (const d of [SPACE_ENV, ...MISSION_UPGRADES]) for (let l = 1; l <= d.maxLevel; l++) for (const mod of modsAt(d, l)) out.push({ where: `${d.id} L${l}`, mod });
+  for (const e of STORM_EVENTS) for (const mod of e.mods) out.push({ where: `storm event ${e.id}`, mod });
   return out;
 };
 
@@ -119,7 +123,7 @@ describe('research tree', () => {
   });
 
   it('every node unlocks an upgrade or leads to one that does', () => {
-    const unlocks = new Set(CATALOGUE.map((d) => d.research).filter(Boolean));
+    const unlocks = new Set([...CATALOGUE, ...MISSION_UPGRADES].map((d) => d.research).filter(Boolean));
     const leads = new Set(RESEARCH.flatMap((r) => r.requires ?? []));
     for (const r of RESEARCH) expect(unlocks.has(r.id) || leads.has(r.id), r.id).toBe(true);
   });
@@ -137,6 +141,39 @@ describe('encyclopedia', () => {
       expect(e.short.length, e.id).toBeLessThanOrEqual(130);
       expect(e.body.length, e.id).toBeLessThanOrEqual(600);
       expect(e.inGame.length, e.id).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe('final mission content', () => {
+  it('mission upgrades are unique, consistent and gated by mission research', () => {
+    const ids = [...CATALOGUE, SPACE_ENV, ...MISSION_UPGRADES].map((d) => d.id);
+    expect(unique(ids)).toBe(true);
+    for (const d of MISSION_UPGRADES) {
+      expect(d.era, d.id).toBe(7);
+      if ('levels' in d.effects) expect(d.effects.levels.length, d.id).toBeGreaterThanOrEqual(d.maxLevel);
+      if ('table' in d.cost) expect(d.cost.table.length, d.id).toBeGreaterThanOrEqual(d.maxLevel);
+      if (d.levelNames) expect(d.levelNames.length, d.id).toBe(d.maxLevel);
+      if (d.research) expect(RESEARCH_BY_ID[d.research]?.era, d.id).toBe(7);
+      expect(ENTRY_BY_ID[MISSION_ENTRY[d.id]], `${d.id} encyclopedia entry`).toBeDefined();
+      for (let l = 0; l < d.maxLevel; l++) expect(rawCost(d, l) > 0, `${d.id} L${l + 1} cost`).toBe(true);
+    }
+  });
+
+  it('the storm timeline covers 12 minutes without gaps', () => {
+    expect(WAVES[0].start).toBe(0);
+    for (let i = 1; i < WAVES.length; i++) expect(WAVES[i].start, WAVES[i].id).toBe(WAVES[i - 1].end);
+    expect(WAVES[WAVES.length - 1].end).toBe(STORM_S);
+    for (const w of WAVES) expect(w.start % 10, `${w.id} starts on an event roll`).toBe(0);
+  });
+
+  it('flight events are unique and each can happen in some storm phase', () => {
+    expect(unique(FLIGHT_EVENTS.map((e) => e.id))).toBe(true);
+    for (const e of FLIGHT_EVENTS) {
+      expect(e.damage, e.id).toBeGreaterThan(0);
+      expect(e.waves.length, e.id).toBeGreaterThan(0);
+      for (const w of e.waves) expect(WAVES[w], `${e.id} wave ${w}`).toBeDefined();
+      expect(e.fix.length && e.prevention.length && e.desc.length, e.id).toBeTruthy();
     }
   });
 });

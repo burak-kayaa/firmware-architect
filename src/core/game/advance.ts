@@ -15,6 +15,7 @@ import {
   statsOf, storeCandidates, updateDiscovery, type Candidate,
 } from './engine.ts';
 import type { GameState, OfflineReport } from './state.ts';
+import { missionBoundaries, missionIntegrate, missionNextStep, missionRunning, speedLocked } from './mission.ts';
 import { log } from '../../i18n/log.ts';
 
 export const GRID = 1;                    // game seconds between periodic checks (online)
@@ -40,6 +41,7 @@ export function advance(state: GameState, dt: number, opts: AdvanceOpts = {}, ac
   let guard = 0;
   while (remaining > 1e-9 && guard++ < 5_000_000) {
     const t = state.stats.gameTime;
+    const missionOn = !offline && missionRunning(state);     // the final mission never advances offline
     const snap: Snapshot = offline ? baselineSnapshot(state) : snapshotOf(state);
     const stats = statsOf(state);
 
@@ -57,6 +59,7 @@ export function advance(state: GameState, dt: number, opts: AdvanceOpts = {}, ac
       const r = RESEARCH_BY_ID[a.id];
       if (r) step = Math.min(step, Math.max(0, (r.duration - a.progress) / rspeed));
     }
+    if (missionOn) step = Math.min(step, missionNextStep(state));
     step = Math.max(step, 0);
 
     // ---- integrate ------------------------------------------------------------
@@ -76,6 +79,7 @@ export function advance(state: GameState, dt: number, opts: AdvanceOpts = {}, ac
 
     for (const a of state.research.active) a.progress += step * rspeed;
     for (const e of state.events.active) { e.remaining -= step; e.age += step; }
+    if (missionOn) missionIntegrate(state, step);
     remaining -= step;
 
     // ---- boundaries -----------------------------------------------------------
@@ -91,6 +95,7 @@ export function advance(state: GameState, dt: number, opts: AdvanceOpts = {}, ac
       });
       state.events.active = still;
     }
+    if (missionOn) missionBoundaries(state);
     const onGrid = Math.abs(state.stats.gameTime / grid - Math.round(state.stats.gameTime / grid)) < 1e-9;
     if (onGrid) periodic(state, { offline, eventsOn, autoOn }, acc);
   }
@@ -105,7 +110,12 @@ export function tick(state: GameState, realDt: number): void {
   if (!(realDt > 0) || state.settings.paused) return;   // paused: game time is frozen
   state.stats.realTime += realDt;
   state.allTime.realTime += realDt;
-  advance(state, realDt * state.settings.speed);
+  advance(state, realDt * (speedLocked(state) ? 1 : state.settings.speed));
+}
+
+/** Game seconds per real second right now (the final storm always runs at x1). */
+export function effectiveSpeed(state: GameState): number {
+  return speedLocked(state) ? 1 : state.settings.speed;
 }
 
 function periodic(state: GameState, o: { offline: boolean; eventsOn: boolean; autoOn: boolean }, acc?: Acc): void {

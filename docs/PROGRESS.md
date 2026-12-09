@@ -1,6 +1,6 @@
 # Firmware Architect: Progress
 
-> Son güncelleme: 2026-12-07
+> Son güncelleme: 2026-12-09
 
 ## Mevcut durum
 
@@ -25,6 +25,7 @@ Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kay
 | Yayın | PWA (manifest, ikonlar, service worker), tek dosyalık build, ikon üreticisi | `vite.config.ts`, `public/`, `tools/gen-icons.ts` |
 | Araçlar | Bot tabanlı denge simülatörü, Chromium smoke testi, içerik dokümanı üreticisi | `tools/` |
 | Duyarlı tasarım | ≥ 1280 px üç sütun, 1001–1279 px kart + yan panel, ≤ 1000 px sekmeler | `src/ui/styles.css` |
+| Son görev | Final Mission "Carrington": Era 7, 3 araştırma, 10 görev yükseltmesi, uçuş konfigürasyonu, fırlatma ve OTA, 12 dk güneş fırtınası, Safe Mode, yedek sonda, sonda sahnesi, final ekranı, Flight Heritage, 7 başarım, 8 ansiklopedi girdisi, EN/TR | [MISSION_CARRINGTON.md](MISSION_CARRINGTON.md), `src/core/game/mission.ts`, `src/ui/MissionPanel.tsx`, `src/render/probe.ts` |
 
 ## Doğrulananlar (2026-12-07, Node 26, Chromium)
 
@@ -45,6 +46,10 @@ Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kay
   başlangıç ekranı ekran görüntüleriyle kontrol edildi. Bulunan sorunlar düzeltildi (taşmalar, okunamayan metinler,
   yanıltıcı "<%1 kayıp" mesajı, Escape tuşunun yarışı).
 
+Son görev (2026-12-09): `npm test` → 10 dosya, 143 test; `npm run balance:mission -- checks` → 7/7; `npm run e2e` →
+görev adımı dahil geçti; teklif, hazırlık, fırtına, CME, Safe Mode, sonuç ve final ekranları EN/TR ve 390 px'te ekran
+görüntüleriyle kontrol edildi.
+
 ## Doğrulanmayanlar (dürüst durum)
 
 - **Oyuncu testi yok.** Eğlence, anlaşılırlık ve gömülü sistem uzmanlarının görüşü ölçülmedi. Pacing sayıları botlardan geliyor.
@@ -52,6 +57,8 @@ Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kay
 - **Ses kulakla dinlenmedi.** WebAudio kodu hata vermeden çalışıyor, ama efektlerin ve müziğin kulağa nasıl geldiği kontrol edilmedi.
 - **Gerçek cihazda PWA kurulumu** (telefon, masaüstü) ve düşük güçlü cihazlarda performans denenmedi.
 - **Ekran okuyucu** ile test yapılmadı. ARIA rolleri, odak yönetimi ve klavye kullanımı kodda var.
+- **Son görev oyuncuyla oynanmadı.** 12 dakikalık fırtınanın temposu ve okunurluğu yalnızca botlarla ve ekran
+  görüntüleriyle ölçüldü. Rastgele görev botları ve Heritage 5 fırtınası ölçülmedi.
 - **Saatlerce süren oturumlar:** bellek sızıntısı için uzun süreli tarayıcı testi yapılmadı (simülasyon tarafı botlarla 18 saat koşuldu).
 
 ## Bilinen sınırlamalar
@@ -74,3 +81,4 @@ Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kay
 | 2026-12-07 | Phase 0: brief analizi, denge modeli ve bot simülatörü, A–I dokümanları. |
 | 2026-12-07 | Kullanıcı tam oyunu, hız modlarını ve statik/PWA dağıtımı onayladı. Simülasyon 6 çağa genellendi, içerik yazıldı, oyun mantığı, denge aracı, arayüz, pixel-art kart, ses, PWA ve tek dosya build, e2e testi ve dokümanlar tamamlandı. |
 | 2026-12-07 | İlk commit, GitHub'a push ve GitHub Pages yayını (Actions workflow'u). |
+| 2026-12-09 | Son görev "Final Mission: Carrington": tasarım dokümanı, çekirdek, denge botları, arayüz, sonda sahnesi, final ekranı, EN/TR metinler, testler ve dokümanlar (D-048…D-056). |

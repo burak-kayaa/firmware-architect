@@ -22,6 +22,7 @@ export interface PerkDef {
   mods: (level: number) => Mod[];      // permanent stat modifiers at this level
   startLevels?: (level: number) => Record<string, number>;  // free upgrades at the start of a generation
   startCredits?: (level: number) => number;
+  granted?: boolean;                   // earned in play (final mission), never bought with AP
 }
 
 const mul = (stat: string, v: number): Mod => ({ stat, op: 'mul', v });
@@ -78,6 +79,11 @@ export const PERKS: PerkDef[] = [
       ...(l >= 2 ? { watchdog_timer: 1, mcu_32bit: 1, dma_controller: 1 } : {}),
       ...(l >= 3 ? { rtos: 1 } : {}),
     }),
+  },
+  {
+    id: 'flight_heritage', name: 'Flight Heritage', maxLevel: 5, granted: true,
+    desc: 'Earned by surviving the final mission: +10 % income and 10 % fewer faults per level. Each level also makes the next storm stronger.',
+    cost: () => Infinity, mods: (l) => (l > 0 ? [mul('econ.incomeMult', 1.1 ** l), mul('rel.faultMult', 0.9 ** l)] : []),
   },
 ];
 
