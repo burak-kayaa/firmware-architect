@@ -26,7 +26,8 @@ export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 
 export interface UiState {
   storeTab: 'upgrades' | 'research' | 'automation';
   storeKind: 'production' | 'infrastructure';
-  category: Category | 'all';
+  /** Infrastructure filter: a category, everything, or only what lifts the current bottleneck. */
+  category: Category | 'all' | 'fixes';
   mobileTab: 'system' | 'board' | 'store';
   modal: Modal | null;
   toasts: Toast[];

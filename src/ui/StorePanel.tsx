@@ -64,28 +64,62 @@ function Upgrades() {
     .filter((r) => r.c !== null || (s.levels[r.def.id] ?? 0) > 0);
   const cats = [...new Set(rows.filter((r) => r.def.kind !== 'production').map((r) => r.def.category))];
   const cat = store.ui.category;
-  const fixes = all.filter((c) => fixesBottleneck(snap, c) && (c.error === null || c.error === 'funds'))
-    .sort((a, b) => a.cost / a.delta - b.cost / b.delta).slice(0, 3);
-  const fixIds = new Set(fixes.map((c) => c.def.id));
+  const open = (c: Candidate | null) => c !== null && (c.error === null || c.error === 'funds');
+  // Everything buyable (now or once the credits are there) that lifts the binding resource's capacity.
+  const fixers = all.filter((c) => open(c) && fixesBottleneck(snap, c));
+  const fixIds = new Set([...fixers].sort((a, b) => a.cost / a.delta - b.cost / b.delta).slice(0, 3).map((c) => c.def.id));
+  const infraFixIds = new Set(fixers.filter((c) => c.def.kind !== 'production').map((c) => c.def.id));
+  // The filter stays offered while it is selected, so it never vanishes from under the pointer.
+  const showFixFilter = infraFixIds.size > 0 || cat === 'fixes';
+  const openIn = (category: string | null) => rows.filter((r) => r.def.kind !== 'production' && open(r.c) && (category === null || r.def.category === category)).length;
   // Catalogue order, never re-sorted: a card keeps its place when it is bought or becomes affordable.
-  // Bottleneck fixers are marked in place with a badge instead of being pulled into a separate lane.
+  // The best bottleneck fixers are marked in place with a badge; the bottleneck filter narrows to all of them.
   const list = rows
     .filter((r) => inKind(r.def))
-    .filter((r) => kind === 'production' || cat === 'all' || r.def.category === cat);
+    .filter((r) => kind === 'production' || cat === 'all'
+      || (cat === 'fixes' ? infraFixIds.has(r.def.id) : r.def.category === cat));
   const buyable = list.some((r) => r.c !== null);
+  const binding = snap.binding;
 
   return (
     <>
       <div class="seg" role="group" aria-label={t.store.typeAria}>
         <button aria-pressed={kind === 'production'} onClick={() => store.setUi({ storeKind: 'production' })}>{t.store.production} <span class="muted num">{prodCount}</span></button>
-        <button aria-pressed={kind === 'infrastructure'} onClick={() => store.setUi({ storeKind: 'infrastructure' })}>{t.store.infrastructure} <span class="muted num">{infraCount}</span></button>
+        <button aria-pressed={kind === 'infrastructure'} onClick={() => store.setUi({ storeKind: 'infrastructure' })}>
+          {t.store.infrastructure} <span class="muted num">{infraCount}</span>
+          {kind === 'production' && infraFixIds.size > 0 && (
+            <span class="seg-fix" title={t.store.fixFilterHint(infraFixIds.size)}><Icon name="warn" size={11} /> <span class="num">{infraFixIds.size}</span></span>
+          )}
+        </button>
       </div>
+      {kind === 'infrastructure' && showFixFilter && (
+        <div class="fixbar">
+          <button class="chip chip-fix" aria-pressed={cat === 'fixes'}
+            title={binding ? t.store.fixFilterTitle(RESOURCE_NAMES[binding]) : undefined}
+            onClick={() => store.setUi({ category: cat === 'fixes' ? 'all' : 'fixes' })}>
+            <Icon name="warn" size={12} />
+            <span>{binding ? t.store.fixFilter(RESOURCE_NAMES[binding]) : t.store.fixFilterNone}</span>
+            <span class="chip-n num">{t.store.fixFilterCount(infraFixIds.size)}</span>
+          </button>
+        </div>
+      )}
       {kind === 'infrastructure' && cats.length > 1 && (
         <div class="chips" role="group" aria-label={t.store.categoryAria}>
-          <button class="chip" aria-pressed={cat === 'all'} onClick={() => store.setUi({ category: 'all' })}>{t.store.all}</button>
-          {cats.map((c) => (
-            <button key={c} class="chip" aria-pressed={cat === c} onClick={() => store.setUi({ category: c })}>{t.categories[c as Category]}</button>
-          ))}
+          <button class="chip" aria-pressed={cat === 'all'} onClick={() => store.setUi({ category: 'all' })}>
+            <span class="chip-name">{t.store.all}</span> <span class="chip-n num">{openIn(null)}</span>
+          </button>
+          {cats.map((c) => {
+            const count = openIn(c);
+            const name = t.categories[c as Category];
+            return (
+              <button key={c} class={`chip ${count === 0 ? 'is-empty' : ''}`} style={{ '--cat': CATEGORY_COLOR[c] }}
+                aria-pressed={cat === c} title={name} onClick={() => store.setUi({ category: c })}>
+                <Icon name={CATEGORY_ICON[c]} size={12} />
+                <span class="chip-name">{name}</span>
+                {count > 0 && <span class="chip-n num">{count}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
       <div class="cards">
@@ -94,7 +128,9 @@ function Upgrades() {
           : <InstalledCard key={def.id} def={def} />)}
         {/* after the cards, so its appearing or going away never moves them */}
         {kind === 'production' && !buyable && <p class="empty">{t.store.emptyProduction}</p>}
-        {kind !== 'production' && list.length === 0 && <p class="empty">{t.store.emptyInfra}</p>}
+        {kind !== 'production' && list.length === 0 && (
+          <p class="empty">{cat !== 'fixes' ? t.store.emptyInfra : binding ? t.store.emptyFixes : t.store.emptyNoBottleneck}</p>
+        )}
       </div>
     </>
   );

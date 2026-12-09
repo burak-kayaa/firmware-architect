@@ -196,7 +196,12 @@ function Diagnostics() {
     <section class="panel" id="diagnostics">
       <div class="panel-head">
         <h2 class="panel-title">{t.sys.diagnostics}</h2>
-        <button class="btn btn-quiet btn-small" aria-expanded={open} onClick={() => store.setUi({ diagnoseOpen: !open })}>{open ? t.sys.hide : t.sys.showOptions}</button>
+        <div class="panel-actions">
+          {snap.binding !== null && d.resource === snap.binding && (
+            <button class="btn btn-quiet btn-small" onClick={() => store.setUi({ storeTab: 'upgrades', storeKind: 'infrastructure', category: 'fixes', mobileTab: 'store' })}>{t.sys.showFixes}</button>
+          )}
+          <button class="btn btn-quiet btn-small" aria-expanded={open} onClick={() => store.setUi({ diagnoseOpen: !open })}>{open ? t.sys.hide : t.sys.showOptions}</button>
+        </div>
       </div>
       <div class="panel-body">
         <div class="diag-title"><Icon name="bad" class="st-icon st-bad" /> {d.title}</div>
