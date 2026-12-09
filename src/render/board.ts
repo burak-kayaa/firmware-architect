@@ -8,12 +8,18 @@ import type { GameState } from '../core/game/state.ts';
 import type { Levels, Snapshot, Stats } from '../core/sim/model.ts';
 import { C, MASK_COLORS, PACKET_TIERS, TASK_COLORS, type Mask } from './palette.ts';
 import { drawText, textWidth } from './font.ts';
-import { buildLayout, partFor, H, W, type Layout, type Part, type Path, type Pt, type Trace } from './layout.ts';
+import { buildLayout, hitPart, hoverBox, partFor, H, W, type Layout, type Part, type Path, type Pt, type Trace } from './layout.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
 export interface BoardRenderer {
   draw(state: GameState, dtReal: number): void;
+  /** The layout currently on screen (null before the first frame). */
+  layout(): Layout | null;
+  /** The component under board pixel (x, y). */
+  hit(x: number, y: number): Part | null;
+  /** Outline this component (the one the hover card describes), or nothing. */
+  setHover(id: string | null): void;
   destroy(): void;
 }
 
@@ -572,6 +578,7 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
   let txFlash = 0, accelFlash = 0, fwFlash = 0, fanPhase = 0;
   let lastClicks = -1;
   let transition = -1;
+  let hoverId: string | null = null;
   const packets: Packet[] = [];
   const pops: { part: Part; t: number }[] = [];
   const sparks: { x: number; y: number; t: number }[] = [];
@@ -836,10 +843,24 @@ export function createBoardRenderer(canvas: HTMLCanvasElement): BoardRenderer {
         R(ctx, cx, Math.min(cy, cy + dy * 2), 1, 3, '#ff9b9b');
       }
     }
+
+    // ---- hover outline (the part the hover card describes): just inside the bottleneck outline ----
+    const hp = hoverId && !state.settings.paused ? L.byId.get(hoverId) : undefined;
+    if (hp) {
+      const b = hoverBox(L, hp);
+      const x = b.x - 1, y = b.y - 1, w = b.w + 2, h = b.h + 2;
+      ctx.globalAlpha = 0.85;
+      R(ctx, x, y, w, 1, '#ffffff'); R(ctx, x, y + h - 1, w, 1, '#ffffff');
+      R(ctx, x, y, 1, h, '#ffffff'); R(ctx, x + w - 1, y, 1, h, '#ffffff');
+      ctx.globalAlpha = 1;
+    }
   }
 
   return {
     draw,
+    layout: () => layout,
+    hit: (x, y) => (layout ? hitPart(layout, x, y) : null),
+    setHover(id) { hoverId = id; },
     destroy() { packets.length = 0; pops.length = 0; sparks.length = 0; },
   };
 }

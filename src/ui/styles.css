@@ -226,6 +226,35 @@ button:disabled { cursor: default; }
 .paused-text { font-size: 13px; color: var(--text-2); max-width: 46ch; }
 .manual:disabled { opacity: 0.45; box-shadow: none; transform: none; }
 .board-canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 2px; }
+/* Hover card for a board component (Bench.tsx PartCard, content from partInfo.ts). */
+.board-canvas.is-hovering { cursor: help; }
+.part-card {
+  position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none;
+  width: max-content; min-width: 180px; max-width: min(260px, calc(100% - 8px));
+  padding: 8px 10px; border-radius: var(--radius);
+  background: rgb(22 24 29 / 0.97); border: 1px solid var(--edge);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  font-size: 12px; line-height: 1.4; text-align: left;
+}
+.part-card-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.part-card-src { font-size: 11px; color: var(--muted); }
+.part-card-role { margin: 4px 0 0; color: var(--text-2); }
+.part-card-rows { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--edge-soft); }
+.part-card-rows > div { display: contents; }
+.part-card-rows dt { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.part-card-rows dd { margin: 0; text-align: right; color: var(--text); }
+.part-card-rows dd:not(.num) { text-align: left; }
+.part-card-rows .tone-warn dd { color: var(--warn); }
+.part-card-rows .tone-next dd { color: var(--next); }
+.part-card-rows .tone-bad dd { color: var(--bad); }
+.part-card .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); }
+.part-card .dot.tone-ok { background: var(--ok); }
+.part-card .dot.tone-info { background: var(--info); }
+.part-card .dot.tone-warn { background: var(--warn); }
+.part-card .dot.tone-bad { background: var(--bad); }
+.part-card-note { margin: 6px 0 0; color: var(--text-2); font-style: italic; }
+.part-card-alert { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; color: var(--bad); font-weight: 500; }
+.part-card-alert svg { flex: none; margin-top: 2px; }
 .platform { font-size: 13px; color: var(--text-2); text-align: center; max-width: 72ch; }
 .platform strong { color: var(--text); font-weight: 500; }
 .bench-row { display: flex; gap: var(--gap); align-items: stretch; flex-wrap: wrap; }

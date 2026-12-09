@@ -417,3 +417,42 @@ export function partFor(l: Layout, r: string | null): Part | null {
     default: return null;
   }
 }
+
+/** Parts too small or too generic to describe on hover (decoupling capacitors, resistors, the breadboard). */
+const SILENT = new Set<PartKind>(['cap', 'res', 'breadboard']);
+/** Cooling mounted on the processor: it covers the chip, so pointing at it means the processor. */
+const STACKED = new Set<PartKind>(['heatsink', 'fan', 'coldplate']);
+
+/**
+ * The component under board pixel (x, y), for the hover card. Parts are drawn in order, so the last one
+ * that contains the point is the one on top. The cooling stack on the processor answers as the processor
+ * (whose card names the cooler). Tiny parts get a hit box of at least 6×6 so they can be found with a mouse.
+ */
+export function hitPart(l: Layout, x: number, y: number): Part | null {
+  for (let i = l.parts.length - 1; i >= 0; i--) {
+    const p = l.parts[i];
+    if (SILENT.has(p.kind)) continue;
+    const pad = p.pins ?? 0;
+    const gx = Math.max(0, (6 - p.w) / 2) + pad, gy = Math.max(0, (6 - p.h) / 2) + pad;
+    if (x >= p.x - gx && x < p.x + p.w + gx && y >= p.y - gy && y < p.y + p.h + gy) return STACKED.has(p.kind) ? l.core : p;
+  }
+  return null;
+}
+
+/** The outline of a hovered part, pins included; the processor's covers its cooling stack too. */
+export function hoverBox(l: Layout, p: Part): Rect {
+  const pad = p.pins ?? 0;
+  let x0 = p.x - pad, y0 = p.y - pad, x1 = p.x + p.w + pad, y1 = p.y + p.h + pad;
+  if (p === l.core) {
+    for (const q of l.parts) {
+      if (!STACKED.has(q.kind)) continue;
+      x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h);
+    }
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** The cooler on top of the processor's stack, if any. */
+export function coolerOf(l: Layout): Part | null {
+  return l.hot !== l.core && STACKED.has(l.hot.kind) ? l.hot : null;
+}

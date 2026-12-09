@@ -1,11 +1,13 @@
 // Centre column: the bench. The board (canvas), the manual operation button, system events and the log.
 
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clickValue, snapshotOf, statsOf } from '../core/game/engine.ts';
 import { EVENT_BY_ID } from '../core/content/events.ts';
 import { fmtDuration } from '../core/format.ts';
 import { useGame } from '../app/store.ts';
-import { createBoardRenderer } from '../render/board.ts';
+import { createBoardRenderer, type BoardRenderer } from '../render/board.ts';
+import { H, W, hoverBox, type Rect } from '../render/layout.ts';
+import { partInfo, type PartInfo } from './partInfo.ts';
 import { Icon } from './icons.tsx';
 import { clock, n, platformLine } from './helpers.ts';
 import { t } from '../i18n/index.ts';
@@ -77,13 +79,17 @@ function Events() {
   );
 }
 
-/** The pixel-art board: 320×180 internal pixels at the largest integer scale that fits. */
+/** The pixel-art board: 320×180 internal pixels at the largest integer scale that fits. Hovering a component
+ *  (or tapping it on a touch screen) outlines it and shows a card: what it is, what it does, how it is doing. */
 export function BoardView() {
   const store = useGame();
   const ref = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<BoardRenderer | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
   useEffect(() => {
     const canvas = ref.current!;
-    const renderer = createBoardRenderer(canvas);
+    const r = createBoardRenderer(canvas);
+    renderer.current = r;
     const frame = canvas.parentElement!;
     const fit = () => {
       const dpr = window.devicePixelRatio || 1;
@@ -97,9 +103,79 @@ export function BoardView() {
     ro.observe(frame);
     // A hidden board (another tab on narrow screens, a collapsed peek) skips drawing. Its renderer then sees
     // the new configuration on the first visible frame, so the parts installed meanwhile pop in right then.
-    const off = store.loop.onFrame((dt) => { if (canvas.offsetParent !== null) renderer.draw(store.state, dt); });
-    renderer.draw(store.state, 0);
-    return () => { off(); ro.disconnect(); renderer.destroy(); };
+    const off = store.loop.onFrame((dt) => { if (canvas.offsetParent !== null) r.draw(store.state, dt); });
+    r.draw(store.state, 0);
+    return () => { off(); ro.disconnect(); r.destroy(); renderer.current = null; };
   }, [store]);
-  return <canvas ref={ref} class="board-canvas" width={320} height={180} role="img" aria-label={t.bench.boardAria} />;
+
+  const show = (id: string | null) => {
+    renderer.current?.setHover(id);
+    setHover(id);
+  };
+  const partAt = (e: PointerEvent): string | null => {
+    const c = ref.current!, rect = c.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const x = ((e.clientX - rect.left) * W) / rect.width, y = ((e.clientY - rect.top) * H) / rect.height;
+    return renderer.current?.hit(x, y)?.id ?? null;
+  };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
+    const id = partAt(e);
+    if (id !== hover) show(id);
+  };
+  const onLeave = (e: PointerEvent) => { if (e.pointerType !== 'touch') show(null); };
+  const onDown = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    const id = partAt(e);
+    show(id === hover ? null : id);
+  };
+
+  const s = store.state;
+  const layout = renderer.current?.layout() ?? null;
+  const part = hover && layout && !s.settings.paused ? layout.byId.get(hover) ?? null : null;
+  const info = part && layout ? partInfo(s, layout, part) : null;
+  return (
+    <>
+      <canvas ref={ref} class={`board-canvas ${info ? 'is-hovering' : ''}`} width={W} height={H} role="img" aria-label={t.bench.boardAria}
+        onPointerMove={onMove} onPointerLeave={onLeave} onPointerDown={onDown} />
+      {info && part && layout && <PartCard info={info} canvas={ref.current} box={hoverBox(layout, part)} />}
+    </>
+  );
+}
+
+/** The hover card, placed above the component (below it when there is no room) and kept inside the frame. */
+function PartCard({ info, canvas, box }: { info: PartInfo; canvas: HTMLCanvasElement | null; box: Rect }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current, frame = canvas?.parentElement;
+    if (!el || !canvas || !frame) return;
+    const k = canvas.clientWidth / W;
+    const left = canvas.offsetLeft + (box.x + box.w / 2) * k;
+    const top = canvas.offsetTop + (box.y - 1) * k;
+    const bottom = canvas.offsetTop + (box.y + box.h + 1) * k;
+    const w = el.offsetWidth, h = el.offsetHeight, gap = 6;
+    const x = Math.max(4, Math.min(frame.clientWidth - w - 4, left - w / 2));
+    const y = top - h - gap >= 4 ? top - h - gap : Math.min(frame.clientHeight - h - 4, bottom + gap);
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
+  });
+  return (
+    <div ref={ref} class="part-card" role="tooltip">
+      <div class="part-card-title">{info.title}</div>
+      <div class="part-card-src">{info.source}</div>
+      <p class="part-card-role">{info.role}</p>
+      {info.rows.length > 0 && (
+        <dl class="part-card-rows">
+          {info.rows.map((r) => (
+            <div key={r.label} class={r.tone ? `tone-${r.tone}` : ''}>
+              <dt>{r.dot && <i class={`dot tone-${r.dot}`} />}{r.label}</dt>
+              <dd class={r.dot ? '' : 'num'}>{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {info.note && <p class="part-card-note">{info.note}</p>}
+      {info.bottleneck && <p class="part-card-alert"><Icon name="bad" size={13} /> {info.bottleneck}</p>}
+    </div>
+  );
 }
