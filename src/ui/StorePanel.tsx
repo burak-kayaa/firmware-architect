@@ -266,6 +266,10 @@ function Research() {
   const activeOf = (id: string) => s.research.active.find((a) => a.id === id);
   const list = RESEARCH.filter((r) => activeOf(r.id) || researchDone(s, r.id) || researchVisible(s, r));
   const done = s.research.done.filter((id) => RESEARCH_BY_ID[id]);
+  // Grouped by era. An era whose projects are all done folds into its header, so the open
+  // projects of later eras stay near the top; the player can open it again to look back.
+  const eras = [...new Set(list.map((r) => r.era))].sort((a, b) => a - b)
+    .map((era) => ({ era, items: list.filter((r) => r.era === era) }));
   return (
     <>
       <div class="rs-head">
@@ -274,26 +278,41 @@ function Research() {
         <span>{t.store.completed} <b class="num">{done.length}/{RESEARCH.length}</b></span>
       </div>
       <div class="cards">
-        {list.map((r) => {
-          const a = activeOf(r.id);
-          if (!a && researchDone(s, r.id)) return <DoneResearchCard key={r.id} r={r} />;
-          if (!a) return <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} locked={!researchAvailable(s, r)} />;
-          const pct = Math.min(100, (a.progress / r.duration) * 100);
+        {eras.map(({ era, items }) => {
+          const finished = items.filter((r) => researchDone(s, r.id)).length;
+          const open = store.ui.researchEras[era] ?? finished < items.length;
           return (
-            <article class="card rs-card" key={r.id}>
-              <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
-              <p class="card-desc">{r.desc}</p>
-              <div
-                class="bar progress" role="progressbar" aria-label={r.name}
-                aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(pct)}
-              >
-                <span class="bar-fill" style={{ width: `${pct}%` }} />
-              </div>
-              <p class="rs-progress-meta cost-meta">
-                <span>{t.store.left(fmtDuration((r.duration - a.progress) / speed))}</span>
-                <span class="num">{fmtPct(pct / 100)}</span>
-              </p>
-            </article>
+            <Fragment key={era}>
+              <button class="rs-era" aria-expanded={open}
+                onClick={() => store.setUi({ researchEras: { ...store.ui.researchEras, [era]: !open } })}>
+                <Icon name="play" size={10} class="rs-era-chev" />
+                <span class="rs-era-name"><b>{t.top.era(era)}</b> {t.eras[era]}</span>
+                <span class={`rs-era-count num ${finished === items.length ? 'up' : ''}`}>{finished}/{items.length}</span>
+                <span class="rs-era-bar" aria-hidden="true"><span style={{ width: `${(finished / items.length) * 100}%` }} /></span>
+              </button>
+              {open && items.map((r) => {
+                const a = activeOf(r.id);
+                if (!a && researchDone(s, r.id)) return <DoneResearchCard key={r.id} r={r} />;
+                if (!a) return <ResearchCard key={r.id} r={r} income={snap.income} speed={speed} locked={!researchAvailable(s, r)} />;
+                const pct = Math.min(100, (a.progress / r.duration) * 100);
+                return (
+                  <article class="card rs-card" key={r.id}>
+                    <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
+                    <p class="card-desc">{r.desc}</p>
+                    <div
+                      class="bar progress" role="progressbar" aria-label={r.name}
+                      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(pct)}
+                    >
+                      <span class="bar-fill" style={{ width: `${pct}%` }} />
+                    </div>
+                    <p class="rs-progress-meta cost-meta">
+                      <span>{t.store.left(fmtDuration((r.duration - a.progress) / speed))}</span>
+                      <span class="num">{fmtPct(pct / 100)}</span>
+                    </p>
+                  </article>
+                );
+              })}
+            </Fragment>
           );
         })}
         {list.length === 0 && <p class="empty">{t.store.researchEmpty}</p>}
@@ -302,15 +321,15 @@ function Research() {
   );
 }
 
-/** A completed project: it keeps its place in the list and shows what it unlocked. */
+/** A completed project: a compact row that keeps its place in its era and shows what it unlocked. */
 function DoneResearchCard({ r }: { r: ResearchDef }) {
   const unlocks = CATALOGUE.filter((d) => d.research === r.id).map((d) => d.name);
   return (
-    <article class="card rs-card is-installed" aria-label={r.name}>
-      <div class="card-head"><Icon name="flask" class="muted" /><span class="card-name">{r.name}</span><span class="rs-branch">{t.branches[r.branch]}</span></div>
-      <p class="card-desc">{r.desc}</p>
-      {unlocks.length > 0 && <p class="unlocks">{t.store.unlocked} <b>{unlocks.join(', ')}</b></p>}
-      <div class="card-foot"><span class="installed-tag"><Icon name="ok" /> {t.store.doneTag}</span></div>
+    <article class="rs-done" aria-label={`${r.name}: ${t.store.doneTag}`} title={r.desc}>
+      <Icon name="ok" class="up" />
+      <span class="rs-done-name">{r.name}</span>
+      <span class="rs-branch">{t.branches[r.branch]}</span>
+      {unlocks.length > 0 && <span class="rs-done-unlocks">{t.store.unlocked} {unlocks.join(', ')}</span>}
     </article>
   );
 }

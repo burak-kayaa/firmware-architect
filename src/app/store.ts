@@ -33,6 +33,8 @@ export interface UiState {
   toasts: Toast[];
   hover: string | null;            // upgrade whose what-if preview is shown on the system panel
   diagnoseOpen: boolean;
+  /** Research tab: eras the player opened or closed by hand; the rest follow the default (open while unfinished). */
+  researchEras: Record<number, boolean>;
   lockedOut: boolean;              // another tab took over the save
   storageOk: boolean;
   notice: string | null;           // one-off load notice (recovered save, repaired fields...)
@@ -44,7 +46,7 @@ export interface UiState {
 export function defaultUi(): UiState {
   return {
     storeTab: 'upgrades', storeKind: 'production', category: 'all', mobileTab: 'board', modal: null, toasts: [],
-    hover: null, diagnoseOpen: false, lockedOut: false, storageOk: true, notice: null, fatal: null, lastInstall: null, peekPinned: false,
+    hover: null, diagnoseOpen: false, researchEras: {}, lockedOut: false, storageOk: true, notice: null, fatal: null, lastInstall: null, peekPinned: false,
   };
 }
 
