@@ -287,6 +287,7 @@ export function BoardView() {
   }, [store]);
 
   const show = (id: string | null) => {
+    if (id !== null && id !== hover) store.audio.play('hoverPart');
     renderer.current?.setHover(id);
     setHover(id);
   };

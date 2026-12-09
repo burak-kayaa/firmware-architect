@@ -111,6 +111,18 @@ if (!boot.fatal) {
   if (!persistent) store.toast({ kind: 'warning', title: t.boot.notSaved, text: t.boot.notSavedText }, 12000);
 }
 
+// A soft tick when the mouse reaches something clickable. Moving within one item (a card and its button) is silent.
+const HOVERABLE = 'button:not(:disabled), [role="tab"], .card, summary, a[href], input[type="range"]:not(:disabled), .seg button';
+let hovered: Element | null = null;
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const el = (e.target as Element | null)?.closest?.(HOVERABLE) ?? null;
+  if (el === hovered) return;
+  const nested = el !== null && hovered !== null && (hovered.contains(el) || el.contains(hovered));
+  hovered = el;
+  if (el && !nested) audio.play('hover');
+});
+
 window.addEventListener('pagehide', () => {
   if (store.ui.lockedOut || store.ui.fatal) return;
   actions.save();

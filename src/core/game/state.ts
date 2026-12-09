@@ -45,7 +45,8 @@ export interface Settings {
   paused: boolean;          // game time frozen: no income, research, events, automation or offline progress
   sfx: boolean;
   music: boolean;
-  volume: number;           // 0..1
+  volume: number;           // 0..1, everything
+  musicVolume: number;      // 0..1, the music on top of the volume
   confirmLoss: boolean;     // ask before purchases that lower income
   notation: 'suffix' | 'scientific';
   reducedMotion: boolean;
@@ -148,7 +149,7 @@ export interface GameState {
 
 export function defaultSettings(): Settings {
   return {
-    speed: 1, paused: false, sfx: true, music: false, volume: 0.6, confirmLoss: true, notation: 'suffix',
+    speed: 1, paused: false, sfx: true, music: false, volume: 0.6, musicVolume: 0.8, confirmLoss: true, notation: 'suffix',
     reducedMotion: false, boardColor: 'green', autoSpend: 0.5, autoProd: true, autoInfra: true, autoResearch: true,
   };
 }

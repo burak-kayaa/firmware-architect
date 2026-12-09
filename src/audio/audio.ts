@@ -1,8 +1,14 @@
-// Synthesised audio (spec §26): short, soft effects and a quiet generative ambience.
+// Synthesised audio (spec §26): short, soft effects and generated music (src/audio/music.ts).
 // Everything is generated with WebAudio oscillators and noise: no audio files, nothing to download.
-// Effects and music have separate switches; nothing plays before the first user gesture.
+// Effects and music have separate switches and the music its own level; nothing plays before the first user gesture.
 
-export type Sfx = 'click' | 'install' | 'installFw' | 'error' | 'alert' | 'unlock' | 'era' | 'achievement' | 'fix' | 'research';
+import { Music, type MusicCues } from './music.ts';
+
+export type Sfx = 'click' | 'install' | 'installFw' | 'error' | 'alert' | 'unlock' | 'era' | 'achievement' | 'fix' | 'research'
+  | 'hover' | 'hoverPart';
+
+const LOOKAHEAD = 0.35;          // seconds of music scheduled ahead of the audio clock
+const MUSIC_LEVEL = 0.3;         // music at 100 % music volume: about -18 dBFS RMS, effects peak above it
 
 const NOTE = (n: number) => 440 * 2 ** ((n - 69) / 12);   // MIDI note -> Hz
 
@@ -10,46 +16,58 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
-  private musicBus: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private music: Music | null = null;
   private musicTimer: number | undefined;
-  private nextNoteAt = 0;
-  private step = 0;
   private lastPlayed: Partial<Record<Sfx, number>> = {};
-  private hum: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private cues: MusicCues = { scene: 'ground', era: 1, fan: false, flux: 0, wave: null, blackout: false };
   sfxOn = true;
   musicOn = false;
   volume = 0.6;
-  era = 1;
-  fan = false;
+  musicVolume = 0.8;
 
   /** Call from a user gesture: browsers only allow audio after one. */
   unlock(): void {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
-    this.ctx = new AC();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = this.volume;
-    this.master.connect(this.ctx.destination);
-    this.sfxBus = this.ctx.createGain();
-    this.sfxBus.gain.value = 0.5;
-    this.sfxBus.connect(this.master);
-    this.musicBus = this.ctx.createGain();
-    this.musicBus.gain.value = 0.18;
-    this.musicBus.connect(this.master);
-    const len = this.ctx.sampleRate;
-    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const d = this.noise.getChannelData(0);
-    let seed = 12345;
-    for (let i = 0; i < len; i++) { seed = (seed * 1103515245 + 12345) >>> 0; d[i] = (seed / 0xffffffff) * 2 - 1; }
+    const ctx = new AC();
+    this.attach(ctx);
     if (this.musicOn) this.startMusic();
   }
 
-  configure(o: { sfx: boolean; music: boolean; volume: number }): void {
+  /** Build the graph on a context: effects and music into the master level, then a limiter. Also used offline. */
+  attach(ctx: BaseAudioContext): void {
+    this.ctx = ctx as AudioContext;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    limiter.connect(ctx.destination);
+    this.master = ctx.createGain();
+    this.master.gain.value = this.volume;
+    this.master.connect(limiter);
+    this.sfxBus = ctx.createGain();
+    this.sfxBus.gain.value = 1.5;
+    this.sfxBus.connect(this.master);
+    const len = ctx.sampleRate;
+    this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = this.noise.getChannelData(0);
+    let seed = 12345;
+    for (let i = 0; i < len; i++) { seed = (seed * 1103515245 + 12345) >>> 0; d[i] = (seed / 0xffffffff) * 2 - 1; }
+    this.music = new Music(ctx, this.noise);
+    this.music.output.gain.value = MUSIC_LEVEL * this.musicVolume;
+    this.music.output.connect(this.master);
+  }
+
+  configure(o: { sfx: boolean; music: boolean; volume: number; musicVolume: number }): void {
     this.sfxOn = o.sfx;
     this.volume = o.volume;
+    this.musicVolume = o.musicVolume;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(o.volume, this.ctx.currentTime, 0.05);
+    if (this.music && this.ctx) this.music.output.gain.setTargetAtTime(MUSIC_LEVEL * o.musicVolume, this.ctx.currentTime, 0.05);
     if (o.music !== this.musicOn) {
       this.musicOn = o.music;
       if (o.music) this.startMusic(); else this.stopMusic();
@@ -60,12 +78,24 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (!ctx || !this.sfxOn || !this.sfxBus || ctx.state !== 'running') return;
     const now = performance.now();
-    const minGap: Partial<Record<Sfx, number>> = { click: 110, alert: 10_000, error: 250, install: 60, installFw: 60 };
+    const minGap: Partial<Record<Sfx, number>> = { click: 110, alert: 10_000, error: 250, install: 60, installFw: 60, hover: 45, hoverPart: 70 };
     if (now - (this.lastPlayed[name] ?? -1e9) < (minGap[name] ?? 0)) return;
     this.lastPlayed[name] = now;
-    const t = ctx.currentTime + 0.005;
+    this.playAt(name, ctx.currentTime + 0.005);
+  }
+
+  private playAt(name: Sfx, t: number): void {
     const jitter = 1 + (Math.random() - 0.5) * 0.1;
     switch (name) {
+      case 'hover':
+        // a barely-there tick when the pointer reaches something clickable
+        this.tone('sine', 2500 * jitter, t, 0.022, 0.035, 2300);
+        break;
+      case 'hoverPart':
+        // a soft two-step blip for a component on the board
+        this.tone('triangle', 1250 * jitter, t, 0.03, 0.05);
+        this.tone('triangle', 1660 * jitter, t + 0.03, 0.04, 0.04);
+        break;
       case 'click':
         this.tone('triangle', 1900 * jitter, t, 0.025, 0.12);
         this.burst(t, 0.012, 0.08, 4000);
@@ -135,86 +165,29 @@ export class AudioEngine {
     src.stop(t + dur + 0.02);
   }
 
-  // ---- ambience: a slow pentatonic arpeggio over a soft drone, plus fan hum when the board has a fan ----
+  // ---- music (src/audio/music.ts) ----
   private startMusic(): void {
-    const ctx = this.ctx;
-    if (!ctx || this.musicTimer !== undefined) return;
-    this.nextNoteAt = ctx.currentTime + 0.1;
-    this.musicTimer = window.setInterval(() => this.schedule(), 100);
-    this.updateHum();
+    if (!this.ctx || !this.music || this.musicTimer !== undefined) return;
+    this.music.set(this.cues);
+    this.music.start();
+    this.music.fill(this.ctx.currentTime + LOOKAHEAD);
+    this.musicTimer = window.setInterval(() => {
+      if (this.ctx && this.ctx.state === 'running') this.music?.fill(this.ctx.currentTime + LOOKAHEAD);
+    }, 50);
   }
 
   private stopMusic(): void {
     if (this.musicTimer !== undefined) window.clearInterval(this.musicTimer);
     this.musicTimer = undefined;
-    this.updateHum();
+    this.music?.stop();
   }
 
-  setBoard(era: number, fan: boolean): void {
-    this.era = era;
-    if (fan !== this.fan) { this.fan = fan; this.updateHum(); }
-  }
-
-  private updateHum(): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.musicBus) return;
-    const want = this.musicOn && this.fan;
-    if (want && !this.hum) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.noise;
-      src.loop = true;
-      const f = ctx.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = 260;
-      const g = ctx.createGain();
-      g.gain.value = 0.0001;
-      g.gain.setTargetAtTime(0.25, ctx.currentTime, 1.5);
-      src.connect(f).connect(g).connect(this.musicBus);
-      src.start();
-      this.hum = { src, gain: g };
-    } else if (!want && this.hum) {
-      const h = this.hum;
-      h.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4);
-      h.src.stop(ctx.currentTime + 2);
-      this.hum = null;
-    }
-  }
-
-  private schedule(): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.musicBus || ctx.state !== 'running') return;
-    const roots = [57, 60, 62, 55, 59, 64];             // a different key for every era
-    const root = roots[(this.era - 1) % roots.length];
-    const scale = [0, 3, 5, 7, 10, 12, 15];
-    const beat = 0.42;
-    while (this.nextNoteAt < ctx.currentTime + 0.3) {
-      const t = this.nextNoteAt;
-      const s = this.step++;
-      if (s % 16 === 0) {                                // drone: root and fifth, very soft
-        for (const n of [root - 24, root - 17]) this.musicTone('triangle', NOTE(n), t, beat * 16, 0.05, 900);
-      }
-      if (s % 2 === 0 || Math.random() < 0.3) {
-        const n = root + scale[(s * 3 + Math.floor(s / 8)) % scale.length] + (s % 32 >= 16 ? 12 : 0);
-        this.musicTone('square', NOTE(n), t, beat * 0.9, 0.025, 1400);
-      }
-      this.nextNoteAt += beat;
-    }
-  }
-
-  private musicTone(type: OscillatorType, freq: number, t: number, dur: number, gain: number, cutoff: number): void {
-    const ctx = this.ctx!;
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.value = freq;
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = cutoff;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.4, dur / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(f).connect(g).connect(this.musicBus!);
-    o.start(t);
-    o.stop(t + dur + 0.05);
+  /** What the music should play: the lab of the current era, or a scene of the final mission. */
+  setMusic(cues: MusicCues): void {
+    const c = this.cues;
+    if (c.scene === cues.scene && c.era === cues.era && c.fan === cues.fan && c.wave === cues.wave && c.blackout === cues.blackout
+      && Math.abs(c.flux - cues.flux) < 0.01) return;
+    this.cues = cues;
+    this.music?.set(cues);
   }
 }

@@ -148,6 +148,12 @@ function Settings() {
           onInput={(e) => a.settings({ volume: Number((e.target as HTMLInputElement).value) / 100 })} />
       </div>
       <div class="field">
+        <label class="field-label" for="music-volume">{S.musicVolume}</label>
+        <span class="num">{t.percent(String(Math.round(st.musicVolume * 100)))}</span>
+        <input id="music-volume" class="slider" type="range" min="0" max="100" step="5" value={Math.round(st.musicVolume * 100)} style="grid-column:1/-1"
+          disabled={!st.music} onInput={(e) => a.settings({ musicVolume: Number((e.target as HTMLInputElement).value) / 100 })} />
+      </div>
+      <div class="field">
         <span class="field-label">{S.reduce}</span>
         <Switch on={st.reducedMotion} label={S.reduce} onChange={(v) => a.settings({ reducedMotion: v })} />
         <span class="field-help">{S.reduceHelp}</span>

@@ -210,6 +210,7 @@ function validateSettings(x: unknown, repaired: string[]): Settings {
     sfx: bool(x.sfx, d.sfx),
     music: bool(x.music, d.music),
     volume: unit(x.volume, d.volume),
+    musicVolume: unit(x.musicVolume, d.musicVolume),
     confirmLoss: bool(x.confirmLoss, d.confirmLoss),
     notation: x.notation === 'scientific' ? 'scientific' : 'suffix',
     reducedMotion: bool(x.reducedMotion, d.reducedMotion),

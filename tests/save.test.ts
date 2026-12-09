@@ -178,6 +178,7 @@ describe('corrupt or invalid saves', () => {
     raw.levels.uart_upgrade = -3;
     raw.settings.speed = 7;                  // not an allowed speed
     raw.settings.volume = 12;
+    raw.settings.musicVolume = -2;
     raw.stats.gameTime = null;
     const r = validate(raw);
     expect(r.ok).toBe(true);
@@ -190,6 +191,7 @@ describe('corrupt or invalid saves', () => {
     expect(s.levels.uart_upgrade).toBeUndefined();
     expect(s.settings.speed).toBe(1);
     expect(s.settings.volume).toBe(1);
+    expect(s.settings.musicVolume).toBe(0);
     expect(s.stats.gameTime).toBe(0);
     expect(r.repaired.length).toBeGreaterThan(0);
     expect(() => snapshotOf(s)).not.toThrow();

@@ -13,6 +13,21 @@ import { STRIKES, WAVES } from '../core/content/mission.ts';
 import { autoFixAfter, conditionsOf, flightEval, missionOffered } from '../core/game/mission.ts';
 import { isDiscovered } from '../core/game/engine.ts';
 import { fmtDuration } from '../core/format.ts';
+import type { MusicCues, MusicScene } from '../audio/music.ts';
+
+/** What the music should play: the lab of the current era, or the scene of the final mission. */
+function musicCues(s: GameState, era: number, ending: boolean): MusicCues {
+  const m = s.mission;
+  const c = conditionsOf(m);
+  const scene: MusicScene = ending || m?.phase === 'done' ? 'ending'
+    : m?.phase === 'cruise' ? 'cruise' : m?.phase === 'storm' ? 'storm' : m?.phase === 'safe' ? 'safe' : 'ground';
+  return {
+    scene, era, fan: (s.levels.active_cooling ?? 0) > 0,
+    flux: scene === 'storm' ? Math.round(c.flux * 50) / 50 : 0,
+    wave: scene === 'storm' && c.wave >= 0 ? WAVES[c.wave].id : null,
+    blackout: scene === 'storm' && c.blackout,
+  };
+}
 
 /** Discovery key set once the mission offer has been put in front of the player (once per generation). */
 export const OFFER_SEEN = 'mission_offer';
@@ -36,7 +51,7 @@ export class Feedback {
     const s = this.store.state;
     if (s !== this.state) this.skip();
     const snap = snapshotOf(s);
-    this.store.audio.setBoard(snap.era, (s.levels.active_cooling ?? 0) > 0);
+    this.store.audio.setMusic(musicCues(s, snap.era, this.store.ui.ending));
     this.offer(s);
     if (s.logSeq <= this.seen) return;
     const fresh = s.log.filter((l) => l.n > this.seen);

@@ -494,8 +494,12 @@ spec §25'teki öğretici geri bildirim: "bu tasarımın zayıf noktası burası
 - **Ansiklopedi:** 47 kısa girdi (bottleneck, DMA, RTOS, ECC, NPU…). Her girdi ilgili teknoloji ilk göründüğünde açılır,
   kısa açıklama, ayrıntı ve "In the game" kutusu (oyunun neyi nasıl basitleştirdiği) içerir. Mağaza kartındaki "Learn"
   ilgili girdiyi açar. Spec §25 gereği metinler kısa tutulur (test edilir).
-- **Ses:** WebAudio ile üretilen efektler (alım, firmware, çağ, başarım, araştırma, uyarı, düzeltme) ve çağa göre ton
-  değiştiren isteğe bağlı, sakin bir müzik döngüsü. Müzik varsayılan kapalı.
+- **Ses:** WebAudio ile üretilen efektler (alım, firmware, çağ, başarım, araştırma, uyarı, düzeltme; fareyle tıklanabilir
+  bir öğenin ya da karttaki bir parçanın üzerine gelince hafif bir tık) ve üretilmiş müzik (`src/audio/music.ts`, D-059).
+  Yerde çağla büyüyen bir lo-fi parça: her çağın kendi tonu ve akor dizisi var; pad ve elektrik piyano ile başlar, bas,
+  melodi, hi-hat ve davul çağlarla eklenir. Son görevde uzay müziğine geçer: yolculuk (geniş pad ve çanlar), fırtına
+  (akıyla yoğunlaşan minör ostinato, davul ve güneş rüzgârı; radyo karartması müziği boğuklaştırır), safe mode (tek bir
+  işaret sinyali) ve final (D majörde umutlu bir tema). Müzik varsayılan kapalı, kendi ses düzeyi ayarı var.
 
 ## C.8 Prestij: Next Silicon Generation
 
