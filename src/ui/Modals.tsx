@@ -19,6 +19,7 @@ import { Icon } from './icons.tsx';
 import { clock, n, rate } from './helpers.ts';
 import { t } from '../i18n/index.ts';
 import { LanguagePicker } from './LanguagePicker.tsx';
+import { DevPanel } from './DevPanel.tsx';
 
 export function Modals() {
   const store = useGame();
@@ -35,6 +36,7 @@ export function Modals() {
     case 'transfer': return <Transfer />;
     case 'confirm-launch': return <ConfirmLaunch />;
     case 'confirm-spare': return <ConfirmSpare />;
+    case 'dev': return <DevPanel />;
   }
 }
 

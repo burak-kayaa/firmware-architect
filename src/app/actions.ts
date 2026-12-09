@@ -4,7 +4,7 @@ import { applyOffline, acknowledgeOffline } from '../core/game/advance.ts';
 import {
   ClickLimiter, buy, buyPerk, click, fixEvent, preview, prestige, purchaseError, startResearch, type PurchaseError,
 } from '../core/game/engine.ts';
-import { clearSave, exportSave, importSave, saveToStorage, writeBackup, type KV, type SaveError } from '../core/game/save.ts';
+import { clearSave, deserialize, exportSave, importSave, saveToStorage, serialize, writeBackup, type KV, type SaveError } from '../core/game/save.ts';
 import { newGame, type GameState, type Settings, type Speed } from '../core/game/state.ts';
 import { UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { RESEARCH_BY_ID } from '../core/content/research.ts';
@@ -18,6 +18,10 @@ import {
   acceptMission, buildSpare, buyMissionUpgrade, flightLevels, launch, resumeFromSafe, sendFix, setConfig, type MissionBuyError,
 } from '../core/game/mission.ts';
 import { MISSION_UPGRADE_BY_ID } from '../core/content/mission.ts';
+import {
+  DEV_KEEP_KEY, DEV_KEY, TapCounter, finishActiveResearch, finishEraResearch, grantIncome, grantPoints, stageState, warp,
+} from '../core/game/dev.ts';
+import { DEV_STAGES } from '../core/content/dev-stages.ts';
 
 export function missionBuyErrorText(state: GameState, id: string, e: MissionBuyError): string {
   const def = MISSION_UPGRADE_BY_ID[id];
@@ -63,6 +67,7 @@ export const saveErrorText = (e: SaveError): string => t.saveErrors[e];
 
 export class Actions {
   private limiter = new ClickLimiter();
+  private devTaps = new TapCounter();
   /** Set by main: true while this tab holds the single-tab lock. */
   ownsSave: () => boolean = () => true;
   /** Set by main: called when a save attempt finds that another tab took over. */
@@ -290,6 +295,96 @@ export class Actions {
     const m = this.s.mission;
     if (!on && m) { m.endingSeen = true; this.save(); }
     this.store.setUi({ ending: on });
+  }
+
+  // ---- hidden developer mode (src/core/game/dev.ts) ----
+  /** Logo tap: seven quick taps unlock the developer mode; once unlocked, one tap opens it. */
+  devTap(): void {
+    if (this.store.ui.devMode) { this.store.setUi({ modal: { kind: 'dev' } }); return; }
+    if (!this.devTaps.tap(performance.now())) return;
+    this.audio.unlock();
+    try { this.kv.setItem(DEV_KEY, '1'); } catch { /* still on for this session */ }
+    this.audio.play('unlock');
+    this.store.setUi({ devMode: true });
+    this.store.toast({ kind: 'unlock', title: t.dev.unlocked, text: t.dev.unlockedText }, 6000);
+  }
+
+  devDisable(): void {
+    try { this.kv.removeItem(DEV_KEY); } catch { /* ignore */ }
+    this.store.setUi({ devMode: false, modal: null });
+    this.store.toast({ kind: 'info', title: t.dev.disabled, text: t.dev.disableHelp });
+  }
+
+  /** Replace the game with a ready-made stage. The player's own game is kept aside on the first jump. */
+  devStage(id: string, mission = false, label = id): void {
+    const stage = DEV_STAGES.find((x) => x.id === id);
+    if (!stage) return;
+    if (!this.store.ui.devKept) {
+      try { this.kv.setItem(DEV_KEEP_KEY, serialize(this.s)); } catch { /* storage full: jump anyway */ }
+    }
+    this.replaceState(stageState(this.s, stage, Date.now(), mission));
+    this.store.setUi({ modal: null, devKept: this.hasKept(), storeTab: mission ? 'mission' : 'upgrades', lastInstall: null, hover: null });
+    this.audio.play('era');
+    this.store.toast({ kind: 'info', title: t.dev.jumped(label) });
+  }
+
+  /** Back to the game that was kept aside before the first jump. */
+  devRestore(): void {
+    let kept: string | null = null;
+    try { kept = this.kv.getItem(DEV_KEEP_KEY); } catch { /* ignore */ }
+    const r = kept === null ? null : deserialize(kept);
+    if (!r?.ok) return;
+    r.state.time.lastSaved = Date.now();    // time spent in the developer mode is not offline progress
+    r.state.pendingOffline = null;
+    this.replaceState(r.state);
+    try { this.kv.removeItem(DEV_KEEP_KEY); } catch { /* ignore */ }
+    this.store.setUi({ modal: null, devKept: false, lastInstall: null, hover: null });
+    this.audio.play('unlock');
+    this.store.toast({ kind: 'info', title: t.dev.restored });
+  }
+
+  hasKept(): boolean {
+    try { return this.kv.getItem(DEV_KEEP_KEY) !== null; } catch { return false; }
+  }
+
+  devIncome(seconds: number): void { this.devGranted(grantIncome(this.s, seconds)); }
+
+  devTimes10(): void {
+    const gain = Math.max(this.s.credits * 9, 100);
+    this.s.credits += gain;
+    this.s.totalCredits += gain;
+    this.s.allTimeCredits += gain;
+    this.devGranted(gain);
+  }
+
+  devPoints(n: number): void {
+    grantPoints(this.s, n);
+    this.done(t.dev.pointsGranted(n));
+  }
+
+  devResearch(all: boolean): void {
+    const n = all ? finishEraResearch(this.s) : finishActiveResearch(this.s);
+    this.done(n ? t.dev.researchDone(n) : t.dev.nothing);
+  }
+
+  devWarp(gameSeconds: number): void {
+    const earned = warp(this.s, gameSeconds);
+    this.done(t.dev.warped(fmtDuration(gameSeconds), fmt(earned, this.s.settings.notation)));
+  }
+
+  private devGranted(gain: number): void { this.done(t.dev.granted(fmt(gain, this.s.settings.notation))); }
+
+  private done(text: string): void {
+    this.audio.play('install');
+    this.save();
+    this.store.notify();
+    this.store.toast({ kind: 'info', title: t.dev.title, text }, 2500);
+  }
+
+  private replaceState(state: GameState): void {
+    this.store.state = state;
+    this.audio.configure(state.settings);
+    this.save();
   }
 
   exportCode(): string {

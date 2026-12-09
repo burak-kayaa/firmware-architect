@@ -21,7 +21,8 @@ export type Modal =
   | { kind: 'confirm-reset' }
   | { kind: 'transfer' }
   | { kind: 'confirm-launch' }
-  | { kind: 'confirm-spare' };
+  | { kind: 'confirm-spare' }
+  | { kind: 'dev' };
 
 export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 'unlock' | 'info' | 'warning' | 'event'; title: string; text?: string; until: number }
 
@@ -47,12 +48,15 @@ export interface UiState {
   fatal: string | null;            // the save cannot be used by this version: play is blocked, nothing is written
   lastInstall: { id: string; lvl: number; at: number } | null;   // last manual install (performance.now), for the board peek
   peekPinned: boolean;             // narrow screens: keep the board visible above the store
+  devMode: boolean;                // hidden developer mode unlocked on this device (src/core/game/dev.ts)
+  devKept: boolean;                // the player's own game is kept aside by the developer mode
 }
 
 export function defaultUi(): UiState {
   return {
     storeTab: 'upgrades', benchView: 'probe', ending: false, storeKind: 'production', category: 'all', mobileTab: 'board', modal: null, toasts: [],
     hover: null, diagnoseOpen: false, researchEras: {}, lockedOut: false, storageOk: true, notice: null, fatal: null, lastInstall: null, peekPinned: false,
+    devMode: false, devKept: false,
   };
 }
 

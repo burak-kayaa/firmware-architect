@@ -19,6 +19,7 @@ import { newGame, type GameState } from './core/game/state.ts';
 import { fmt } from './core/format.ts';
 import { GameStore, StoreContext } from './app/store.ts';
 import { Actions, PEEK_KEY, saveErrorText } from './app/actions.ts';
+import { DEV_KEY } from './core/game/dev.ts';
 import { applyLanguage, initialLanguage } from './app/language.ts';
 import { t } from './i18n/index.ts';
 import { GameLoop } from './app/loop.ts';
@@ -64,8 +65,9 @@ store.audio = audio;
 store.loop = loop;
 store.feedback = feedback;
 let peekPinned = false;
-try { peekPinned = kv.getItem(PEEK_KEY) === '1'; } catch { /* default */ }
-store.ui = { ...store.ui, storageOk: persistent, fatal: boot.fatal, peekPinned };
+let devMode = false;
+try { peekPinned = kv.getItem(PEEK_KEY) === '1'; devMode = kv.getItem(DEV_KEY) === '1'; } catch { /* default */ }
+store.ui = { ...store.ui, storageOk: persistent, fatal: boot.fatal, peekPinned, devMode, devKept: actions.hasKept() };
 audio.configure(boot.state.settings);
 
 const lock = new TabLock(kv, () => lockOut());

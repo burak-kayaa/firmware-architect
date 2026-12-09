@@ -21,6 +21,7 @@
     "icons": "node tools/gen-icons.ts",
     "e2e:shots": "node tools/e2e/smoke.ts --shots",
     "docs:content": "node tools/gen-catalog.ts",
+    "dev:stages": "node tools/gen-dev-stages.ts",
     "check": "npm run typecheck && npm test && npm run balance -- checks && npm run balance:mission -- checks && npm run build && npm run build:single && npm run e2e"
   },
   "dependencies": {

@@ -160,7 +160,7 @@ const FIX_REACTION_S = 10;
 
 export const SAMPLE_MINUTES = [1, 5, 15, 30, 60, 120, 180, 240, 360, 480, 600, 720, 900, 1080];
 
-export function run(bot: Bot, tEnd = 18 * 3600, speed: Speed = 1, opts: { stopWhenComplete?: boolean; events?: EventPolicy } = {}): RunResult {
+export function run(bot: Bot, tEnd = 18 * 3600, speed: Speed = 1, opts: { stopWhenComplete?: boolean; events?: EventPolicy; onStep?: (t: number, state: GameState) => void } = {}): RunResult {
   const events = opts.events ?? 'off';
   const state = newGame(0);
   state.started = true;
@@ -196,6 +196,7 @@ export function run(bot: Bot, tEnd = 18 * 3600, speed: Speed = 1, opts: { stopWh
   };
 
   while (t < tEnd - 1e-9) {
+    opts.onStep?.(t, state);
     if (opts.stopWhenComplete && completedAt !== null) break;
     const s = snapshotOf(state);
     if (firstBottleneck === null && s.binding && s.efficiency < 0.95) firstBottleneck = t;

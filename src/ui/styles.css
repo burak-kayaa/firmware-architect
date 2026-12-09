@@ -119,6 +119,19 @@ button:disabled { cursor: default; }
 .icon-btn:hover { background: var(--raised); color: var(--text); }
 .icon-btn .dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 
+/* hidden developer mode (seven taps on the logo): a tag over the logo that takes no room in the bar */
+.brand { position: relative; -webkit-tap-highlight-color: transparent; user-select: none; }
+.dev-tag {
+  position: absolute; left: -6px; bottom: -11px; padding: 0 3px; border-radius: 2px; border: 1px dashed var(--warn);
+  background: var(--bg, #15171b); color: var(--warn); font-family: var(--font-num); font-size: 8px; line-height: 11px; letter-spacing: 0.08em;
+}
+.dev-stages { display: grid; gap: 2px; }
+.dev-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-bottom: 1px solid var(--edge-soft); }
+.dev-row:last-child { border-bottom: 0; }
+.dev-era { flex: 1 1 220px; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.dev-btns .btn, .dev-gap { min-width: 84px; }
+
 /* ---------------------------------------------------------------- buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

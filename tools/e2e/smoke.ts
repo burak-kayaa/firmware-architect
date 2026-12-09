@@ -226,6 +226,23 @@ await step('settings export the save as a code', async () => {
   await page.locator('.modal').waitFor({ state: 'detached' });
 });
 
+await step('seven logo taps open the hidden developer mode', async () => {
+  const dev = page.getByRole('button', { name: 'Developer mode' });
+  assert(await dev.count() === 0, 'developer mode visible before the taps');
+  for (let i = 0; i < 7; i++) await page.locator('.brand').click();
+  await dev.click();
+  const own = await page.locator('.era-chip .era-num').innerText();
+  await page.locator('.dev-row', { hasText: 'Era 4' }).getByRole('button', { name: 'Middle' }).click();
+  await page.locator('.modal').waitFor({ state: 'detached' });
+  assert((await page.locator('.era-chip .era-num').innerText()).includes('4'), 'stage jump did not reach era 4');
+  await dev.click();
+  await page.getByRole('button', { name: 'Return to my game' }).click();
+  assert(await page.locator('.era-chip .era-num').innerText() === own, 'own game not restored');
+  await dev.click();
+  await page.getByRole('button', { name: 'Turn developer mode off' }).click();
+  await dev.waitFor({ state: 'detached' });
+});
+
 await step('the service worker starts the game without a network', async () => {
   const active = await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active);
   assert(active, 'no active service worker');

@@ -69,6 +69,7 @@ npm run e2e:shots      # aynısı + docs/screenshots/ ekran görüntüleri
 npm run check          # hepsi sırayla: typecheck, test, denge, iki build, e2e
 npm run icons          # public/icons/ ikonlarını yeniden üretir
 npm run docs:content   # docs/CONTENT.md içerik referansını yeniden üretir
+npm run dev:stages     # geliştirici modunun hazır aşamalarını yeniden üretir (denge değişince)
 ```
 
 E2E testi `playwright-core` ile sistemdeki Chromium'u kullanır (varsayılan `/usr/bin/chromium`, değiştirmek için
