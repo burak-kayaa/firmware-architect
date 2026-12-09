@@ -1,6 +1,6 @@
 // UI helpers: notation-aware formatting and short descriptions of the current platform.
 
-import { fmt, fmtDuration, type Notation } from '../core/format.ts';
+import { fmt, fmtDuration, fmtPct, type Notation } from '../core/format.ts';
 import type { Snapshot, Stats } from '../core/sim/model.ts';
 import type { GameState } from '../core/game/state.ts';
 import { t } from '../i18n/index.ts';
@@ -47,4 +47,11 @@ export function platformLine(state: GameState, snap: Snapshot, stats: Stats): { 
   const fw = lv('rtos') ? P.rtos : lv('state_machine') ? P.sm : lv('interrupt_firmware') ? P.irq : P.loop;
   const hzText = hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`;
   return { chip, detail: P.detail({ nodes: snap.nodes, mhz, sensors, hz: hzText, fw }) };
+}
+
+/** Share of the hits stopped, rounded down so that "100 %" only shows when nothing got through. */
+export function fmtStopped(x: number): string {
+  const digits = x >= 0.99 ? 2 : 1;
+  const k = 10 ** (digits + 2);
+  return fmtPct(Math.floor(x * k) / k, digits);
 }

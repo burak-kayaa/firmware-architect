@@ -12,9 +12,9 @@ import { RESEARCH_BY_ID } from '../content/research.ts';
 import { CATALOGUE, UPGRADE_BY_ID } from '../content/upgrades.ts';
 import {
   AP_BONUS, AUTO_FIX_FDIR, AUTO_FIX_LATCHUP, AUTO_FIX_RECOVERY, BURN_DAMAGE, CALM, CONFIGURABLE, CRUISE_S, EVENT_ROLL_S,
-  FAILOVER_DAMAGE, FLIGHT_EVENT_BY_ID, FLIGHT_EVENTS, GOAL_SHARE, GRADES, HERITAGE_STORM_STEP, INTEGRITY_MAX,
-  INTEGRITY_REGEN, MAX_FLIGHT_EVENTS, MISSION_UPGRADE_BY_ID, MISSION_UPGRADES, OTA_REBOOT_S, RETRY_EASING,
-  RETRY_EASING_MAX, SAFE_S, SPACE_ENV, SPARE_COST_SHARE, SSR_DRAIN, STORM_END_DISTANCE, STORM_S, WAVES,
+  FAILOVER_DAMAGE, FLIGHT_EVENT_BY_ID, FLIGHT_EVENTS, GOAL_SHARE, GRADES, HERITAGE_STORM_STEP, HIT_RATE, HOT_CLOCK_SHARE,
+  INTEGRITY_MAX, INTEGRITY_REGEN, MAX_FLIGHT_EVENTS, MISSION_UPGRADE_BY_ID, MISSION_UPGRADES, OTA_REBOOT_S, RETRY_EASING,
+  RETRY_EASING_MAX, SAFE_S, SPACE_ENV, SPARE_COST_SHARE, SSR_DRAIN, STORM_END_DISTANCE, STORM_S, STRIKES, WAVES,
   cruiseConditions, stormConditions, waveAt, type Conditions, type FlightEventDef, type Grade,
 } from '../content/mission.ts';
 import { nextRandom } from '../rng.ts';
@@ -22,7 +22,7 @@ import {
   computeStats, costOf, evaluate, reqsMet, type Levels, type Mod, type Snapshot, type Stats, type UpgradeDef,
 } from '../sim/model.ts';
 import { baselineSnapshot, researchDone, statsOf } from './engine.ts';
-import type { ActiveEvent, GameState, MissionState } from './state.ts';
+import type { ActiveEvent, GameState, MissionHits, MissionState } from './state.ts';
 import { log } from '../../i18n/log.ts';
 
 const EPS = 1e-9;
@@ -42,9 +42,11 @@ export function newMission(): MissionState {
     phase: 'prep', levels: {}, config: {}, base: null, clock: 0, t: 0, stormT: 0, wave: -1, goalRate: 0, heritage: 0,
     integrity: INTEGRITY_MAX, science: 0, baseline: 0, totalScience: 0, stored: 0, events: [], uplink: [], otaOutage: 0, burned: 0,
     failoverUsed: false, checkpoint: { science: 0, baseline: 0, stored: 0, burned: 0, failoverUsed: false }, safeModes: 0, manual: 0,
-    sefi: 0, spent: 0, launches: 0, grade: null, ratio: 0, endingSeen: false,
+    sefi: 0, hits: noHits(), autoFixed: 0, cmdFixed: 0, hot: false, spent: 0, launches: 0, grade: null, ratio: 0, endingSeen: false,
   };
 }
+
+export const noHits = (): MissionHits => ({ total: 0, shield: 0, hard: 0, ecc: 0 });
 
 export function acceptMission(state: GameState): boolean {
   if (state.mission || !missionOffered(state)) return false;
@@ -262,6 +264,7 @@ export function launch(state: GameState): LaunchError | null {
   m.science = 0; m.baseline = 0; m.totalScience = 0; m.stored = 0;
   m.events = []; m.uplink = []; m.otaOutage = 0;
   m.burned = 0; m.failoverUsed = false; m.safeModes = 0; m.manual = 0; m.sefi = 0;
+  m.hits = noHits(); m.autoFixed = 0; m.cmdFixed = 0; m.hot = false;
   m.checkpoint = { science: 0, baseline: 0, stored: 0, burned: 0, failoverUsed: false };
   m.launches += 1;
   log(state, 'era', { k: 'mission', key: 'launch' });
@@ -287,7 +290,7 @@ export function buildSpare(state: GameState): boolean {
   Object.assign(m, {
     phase: 'prep', base: null, clock: 0, t: 0, stormT: 0, wave: -1, integrity: INTEGRITY_MAX, science: 0, baseline: 0,
     totalScience: 0, stored: 0, events: [], uplink: [], otaOutage: 0, burned: 0, failoverUsed: false, safeModes: 0, manual: 0,
-    sefi: 0, checkpoint: { science: 0, baseline: 0, stored: 0, burned: 0, failoverUsed: false },
+    sefi: 0, hits: noHits(), autoFixed: 0, cmdFixed: 0, hot: false, checkpoint: { science: 0, baseline: 0, stored: 0, burned: 0, failoverUsed: false },
   } satisfies Partial<MissionState>);
   log(state, 'info', { k: 'mission', key: 'spare' });
   return true;
@@ -304,6 +307,7 @@ function enterSafeMode(state: GameState): void {
   m.uplink = [];
   m.otaOutage = 0;
   m.integrity = 0;
+  m.hot = false;
   log(state, 'warning', { k: 'mission', key: 'safe', v: m.safeModes });
 }
 
@@ -349,6 +353,23 @@ export function autoFixAfter(stats: Stats, id: string): number {
   if (id === 'sel' && stats['auto.latchup'] >= 1) t = Math.min(t, AUTO_FIX_LATCHUP);
   if (stats['auto.faultRecovery'] >= 1) t = Math.min(t, AUTO_FIX_RECOVERY);
   return t;
+}
+
+/** Share of the particle hits each protection layer stops, in the order a particle meets them: shielding (flux),
+ *  hardening (rad-hard process, TMR: rel.stormMult), error correction (ECC, CRC, MMU, self-healing, scrubbing:
+ *  rel.faultMult x rel.scrub). `reach` is what gets through to the logic; the storm faults come from there. */
+export function layerShares(stats: Stats): { shield: number; hard: number; ecc: number; reach: number } {
+  const unit = (x: number | undefined) => Math.min(1, Math.max(0, x ?? 1));
+  const sh = unit(stats['env.shield']), hd = unit(stats['rel.stormMult']), ec = unit((stats['rel.faultMult'] ?? 1) * (stats['rel.scrub'] ?? 1));
+  return { shield: 1 - sh, hard: sh * (1 - hd), ecc: sh * hd * (1 - ec), reach: sh * hd * ec };
+}
+
+/** Share of the storm's hits the protection layers stopped so far (1 before the first hit). */
+export const stoppedShare = (h: MissionHits): number => (h.total > 0 ? (h.shield + h.hard + h.ecc) / h.total : 1);
+
+/** The probe is holding its clock down to stay within its temperature limit. */
+export function overheating(snap: Snapshot): boolean {
+  return snap.limitReason === 'thermal' && snap.fEffMHz < snap.fNomMHz * HOT_CLOCK_SHARE;
 }
 
 // ---------------------------------------------------------------------------
@@ -414,6 +435,11 @@ export function missionIntegrate(state: GameState, step: number): void {
       m.baseline += scienceRate(calmAt(state, c.distance).snap) * step;
       const dmg = damageRate(m);
       m.integrity = dmg > 0 ? Math.max(0, m.integrity - dmg * step) : Math.min(INTEGRITY_MAX, m.integrity + INTEGRITY_REGEN * step);
+      if (c.flux > 0) {
+        const raw = HIT_RATE * c.flux * Math.sqrt(snap.nodes) * step;
+        const sh = layerShares(stats);
+        m.hits = { total: m.hits.total + raw, shield: m.hits.shield + raw * sh.shield, hard: m.hits.hard + raw * sh.hard, ecc: m.hits.ecc + raw * sh.ecc };
+      }
       for (const e of m.events) { e.remaining -= step; e.age += step; }
       m.stormT += step;
     }
@@ -438,6 +464,7 @@ export function missionBoundaries(state: GameState): void {
         } else if (m.events.some((e) => e.id === u.id)) {
           m.events = m.events.filter((e) => e.id !== u.id);
           state.stats.eventsFixed += 1;
+          m.cmdFixed += 1;
           log(state, 'info', { k: 'flight', ev: 'fixed', id: u.id });
         }
       }
@@ -451,7 +478,7 @@ export function missionBoundaries(state: GameState): void {
       for (const e of m.events) {
         const def = FLIGHT_EVENT_BY_ID[e.id];
         if (!def) continue;
-        if (e.age >= autoFixAfter(stats, e.id) - EPS) { log(state, 'auto', { k: 'flight', ev: 'autoFixed', id: e.id }); continue; }
+        if (e.age >= autoFixAfter(stats, e.id) - EPS) { m.autoFixed += 1; log(state, 'auto', { k: 'flight', ev: 'autoFixed', id: e.id }); continue; }
         if (e.remaining <= EPS) {
           if (def.burns) burnNode(state);
           else log(state, 'info', { k: 'flight', ev: 'resolved', id: e.id });
@@ -472,7 +499,16 @@ export function missionBoundaries(state: GameState): void {
         m.checkpoint = { science: m.science, baseline: m.baseline, stored: m.stored, burned: m.burned, failoverUsed: m.failoverUsed };
         log(state, w === 0 ? 'warning' : 'event', { k: 'wave', wave: w });
       }
-      if (Math.round(m.stormT) % EVENT_ROLL_S === 0) rollFlightEvents(state);
+      const sec = Math.round(m.stormT);
+      const strike = STRIKES.findIndex((x) => x.at === sec);
+      if (strike >= 0) strikeEvents(state, strike);
+      if (sec % EVENT_ROLL_S === 0) rollFlightEvents(state);
+      const hot = overheating(flightEval(state).snap);
+      if (hot !== m.hot) {
+        m.hot = hot;
+        const snap = flightEval(state).snap;
+        log(state, hot ? 'warning' : 'info', { k: 'mission', key: hot ? 'hot' : 'cool', v: Math.round((snap.fEffMHz / snap.fNomMHz) * 100) });
+      }
     }
     return;
   }
@@ -502,13 +538,33 @@ function burnNode(state: GameState): void {
   log(state, 'warning', { k: 'flight', ev: 'burned', id: 'sel' });
 }
 
+/** Duration of a storm fault on this probe (self-healing firmware halves every fault that does not burn a node). */
+function faultDuration(def: FlightEventDef, ctx: Parameters<FlightEventDef['duration']>[0]): number {
+  return def.duration(ctx) * ((ctx.levels.self_healing ?? 0) > 0 && !def.burns ? 0.5 : 1);
+}
+
+/** A scripted strike: its faults start now, whatever the hardening (the event cap does not apply). */
+function strikeEvents(state: GameState, index: number): void {
+  const m = state.mission!;
+  const levels = flightLevels(state);
+  const { stats, snap } = flightEval(state, levels);
+  const ctx = { snap, stats, levels };
+  log(state, 'warning', { k: 'mission', key: 'strike', v: index });
+  for (const id of STRIKES[index].events) {
+    const def = FLIGHT_EVENT_BY_ID[id];
+    if (!def || m.events.some((e) => e.id === id)) continue;
+    m.events.push({ id, remaining: faultDuration(def, ctx), age: 0 });
+    if (id === 'sefi') m.sefi += 1;
+    log(state, 'event', { k: 'flight', ev: 'event', id });
+  }
+}
+
 function rollFlightEvents(state: GameState): void {
   const m = state.mission!;
   if (m.events.length >= MAX_FLIGHT_EVENTS) return;
   const levels = flightLevels(state);
   const { stats, snap } = flightEval(state, levels);
   const ctx = { snap, stats, levels };
-  const selfHeal = (levels.self_healing ?? 0) > 0;
   for (const def of FLIGHT_EVENTS) {
     if (m.events.length >= MAX_FLIGHT_EVENTS) break;
     if (!def.waves.includes(m.wave) || m.events.some((e) => e.id === def.id)) continue;
@@ -518,8 +574,7 @@ function rollFlightEvents(state: GameState): void {
     const [r, seed] = nextRandom(state.events.seed);
     state.events.seed = seed;
     if (r < p) {
-      const d = def.duration(ctx) * (selfHeal && !def.burns ? 0.5 : 1);
-      m.events.push({ id: def.id, remaining: d, age: 0 });
+      m.events.push({ id: def.id, remaining: faultDuration(def, ctx), age: 0 });
       if (def.id === 'sefi') m.sefi += 1;
       log(state, 'event', { k: 'flight', ev: 'event', id: def.id });
     }
@@ -550,6 +605,7 @@ function finishMission(state: GameState): void {
   m.uplink = [];
   m.otaOutage = 0;
   m.stormT = STORM_S;
+  m.hot = false;
   m.endingSeen = false;
   log(state, 'era', { k: 'grade', grade: m.grade, pct: Math.round(m.ratio * 100) });
   const heritage = state.prestige.perks.flight_heritage ?? 0;

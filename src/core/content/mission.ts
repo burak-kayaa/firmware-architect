@@ -38,6 +38,11 @@ export const HERITAGE_STORM_STEP = 0.25;   // solar cycle: every Flight Heritage
 export const AUTO_FIX_FDIR = 2;            // seconds until FDIR clears a storm event onboard
 export const AUTO_FIX_LATCHUP = 2;         // latch-up protection power-cycles a latched node
 export const AUTO_FIX_RECOVERY = 5;        // Automatic Fault Recovery (same as on the ground)
+/** Particle hits on the probe per storm second at flux 1, per square root of the flown nodes (a bigger target).
+ *  Hits are counted, not rolled: the protection layers stop shares of them (see layerShares in game/mission.ts). */
+export const HIT_RATE = 2;
+/** Below this share of its nominal clock the probe reports that it is overheating. */
+export const HOT_CLOCK_SHARE = 0.9;
 
 /** Science returned as a share of the same probe in calm space. Every safe mode also costs one grade step. */
 export type Grade = 'S' | 'A' | 'B' | 'C';
@@ -183,6 +188,17 @@ export const WAVES: WaveDef[] = [
   { id: 'attitude', start: 390, end: 510, delay: 25, flux: [0.5, 0.5], ambient: 90, downlink: 0.3 },
   { id: 'cme', start: 510, end: 660, delay: 40, flux: [1, 1], blackout: true },
   { id: 'recovery', start: 660, end: 720, delay: 40, flux: [1, 0] },
+];
+
+/** The storm's set pieces: strikes that come at fixed storm seconds whatever the probe is made of. Hardening cannot
+ *  prevent them; latch-up protection, Automatic Fault Recovery and FDIR decide whether Earth has to step in.
+ *  The CME strike lands when the shock front drawn in the probe scene reaches the probe. A processor hang (SEFI) is
+ *  never scripted, so the "Zero Downtime" achievement stays reachable. */
+export interface StrikeDef { at: number; wave: WaveId; events: string[] }
+export const STRIKES: StrikeDef[] = [
+  { at: 100, wave: 'proton', events: ['seu'] },
+  { at: 270, wave: 'latchup', events: ['sel'] },
+  { at: 580, wave: 'cme', events: ['seu'] },
 ];
 
 export function waveAt(stormT: number): number {

@@ -6,7 +6,7 @@ import { CATALOGUE, UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { RESEARCH_BY_ID } from '../core/content/research.ts';
 import { EVENT_BY_ID } from '../core/content/events.ts';
 import { ACHIEVEMENT_BY_ID } from '../core/content/achievements.ts';
-import { FLIGHT_EVENT_BY_ID, MISSION_UPGRADE_BY_ID, MISSION_UPGRADES, WAVES } from '../core/content/mission.ts';
+import { FLIGHT_EVENT_BY_ID, MISSION_UPGRADE_BY_ID, MISSION_UPGRADES, STRIKES, WAVES } from '../core/content/mission.ts';
 import { t } from './index.ts';
 
 /** "Name: level name", "Name L3" or just "Name" for the level an upgrade has reached. */
@@ -80,6 +80,9 @@ function missionLog(key: string, v: number): string | null {
     case 'spare': return L.spare;
     case 'heritage': return L.heritage(v);
     case 'apBonus': return L.apBonus(v);
+    case 'strike': return STRIKES[v] ? L.strike(t.mission.strikes[STRIKES[v].wave]) : null;
+    case 'hot': return L.hot(v);
+    case 'cool': return L.cool;
     default: return null;
   }
 }

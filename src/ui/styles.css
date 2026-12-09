@@ -625,6 +625,7 @@ button:disabled { cursor: default; }
 .ms-lede { margin: 0; color: var(--text); }
 .ms-points { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); font-size: 13px; }
 .ms-note { margin: 0; font-size: 12px; }
+.mission-offer { display: flex; flex-direction: column; gap: 10px; }
 .ms-phase { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
 .ms-badge {
   font-family: var(--font-num); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
@@ -648,6 +649,7 @@ button:disabled { cursor: default; }
 .ms-rows dt { color: var(--text-2); }
 .ms-rows dd { margin: 0; text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .ms-integrity { flex: 1; max-width: 160px; }
+.ms-rows .ms-row-wide { grid-column: 1 / -1; }
 .ms-config { display: flex; flex-direction: column; gap: 4px; }
 .ms-config-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 2px; border-bottom: 1px solid #23262c; font-size: 13px; }
 .stepper { display: inline-flex; align-items: center; gap: 6px; }
@@ -659,6 +661,28 @@ button:disabled { cursor: default; }
 .ms-launch-btn { align-self: stretch; justify-content: center; padding: 9px 16px; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
 .ms-wave { padding: 8px 10px; border-radius: var(--radius); border: 1px solid #5a2f2f; background: #2a1f20; }
 .ms-wave b { color: #ffc4c4; }
+.ms-hot { color: var(--warn); }
+.ms-how { padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--edge-soft); background: #1a1d22; display: flex; flex-direction: column; gap: 6px; }
+.ms-how-fold summary { cursor: pointer; font-size: 12px; color: var(--text-2); }
+.ms-how-fold .ms-points { margin-top: 6px; }
+.ms-waves { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.ms-wave-row { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border-left: 2px solid #2c3038; }
+.ms-wave-row.is-done { opacity: 0.6; }
+.ms-wave-row.is-now { border-left-color: var(--warn); background: #22201a; }
+.ms-wave-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ms-wave-head .num { margin-left: auto; font-size: 12px; }
+.ms-wave-dot { width: 6px; height: 6px; border-radius: 50%; background: #4b5260; }
+.is-now .ms-wave-dot { background: var(--warn); }
+.ms-strike { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #ff9b9b; }
+.ms-strike.is-past { color: var(--muted); }
+.ms-layers { display: flex; flex-direction: column; gap: 6px; }
+.ms-layer-bar { display: flex; height: 8px; border-radius: 3px; overflow: hidden; background: #262a31; }
+.ms-layer-bar span { min-width: 0; }
+.layer-shield { background: #56ccf2; }
+.layer-hard { background: #3ddc84; }
+.layer-ecc { background: #bb86fc; }
+.layer-reach { background: var(--bad); }
+.ms-key { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
 .ms-spare { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--edge-soft); }
 .ms-grade { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: var(--radius); background: #1a1d22; border: 1px solid var(--edge-soft); }
 .ms-grade-letter { font-family: var(--font-num); font-size: 44px; line-height: 1; width: 56px; text-align: center; color: var(--text-2); }
@@ -684,6 +708,16 @@ button:disabled { cursor: default; }
 .storm-hud-bar { flex: 1; min-width: 70px; height: 6px; }
 .storm-hud-alert { color: var(--bad); font-weight: 600; font-family: var(--font-num); letter-spacing: 0.08em; text-transform: uppercase; }
 .storm-hud-warn { color: var(--warn); }
+.storm-hud-hits { color: var(--text-2); }
+.storm-line { position: relative; flex-basis: 100%; display: flex; gap: 2px; height: 6px; margin: 2px 0 2px; }
+.storm-seg { position: relative; overflow: hidden; border-radius: 2px; background: #262a31; }
+.storm-seg i { position: absolute; inset: 0 auto 0 0; background: #8a95a5; }
+.storm-seg.is-now { box-shadow: 0 0 0 1px var(--text-2); }
+.storm-seg.is-now i { background: var(--warn); }
+.storm-seg.wave-cme.is-now i, .storm-seg.wave-latchup.is-now i { background: var(--bad); }
+.storm-seg.wave-alert, .storm-seg.wave-recovery { opacity: 0.75; }
+.storm-strike { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: var(--bad); border-radius: 1px; }
+.storm-strike.is-past { background: var(--muted); }
 .safe-overlay {
   position: absolute; inset: 0; z-index: 3;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;

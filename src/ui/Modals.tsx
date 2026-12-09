@@ -36,6 +36,7 @@ export function Modals() {
     case 'transfer': return <Transfer />;
     case 'confirm-launch': return <ConfirmLaunch />;
     case 'confirm-spare': return <ConfirmSpare />;
+    case 'mission-offer': return <MissionOffer />;
     case 'dev': return <DevPanel />;
   }
 }
@@ -345,6 +346,31 @@ function ConfirmLaunch() {
       </>}>
       <p>{T.launchText}</p>
       <p class="muted" style="font-size:13px">{T.speedLocked}</p>
+    </Dialog>
+  );
+}
+
+/** The final mission offer, put in front of the player once the system is finished (app/feedback.ts). */
+function MissionOffer() {
+  const store = useGame();
+  const T = t.mission;
+  const accept = () => {
+    store.setUi({ modal: null, mobileTab: 'store' });
+    store.actions.acceptMission();
+  };
+  const later = () => store.setUi({ modal: null, storeTab: 'mission' });
+  return (
+    <Dialog title={T.title} onClose={later}
+      foot={<>
+        <button class="btn" onClick={later}>{T.later}</button>
+        <button class="btn btn-primary" data-autofocus onClick={accept}><Icon name="probe" /> {T.accept}</button>
+      </>}>
+      <div class="mission-offer">
+        <h3 class="ms-title"><Icon name="probe" /> {T.offerTitle}</h3>
+        <p class="ms-lede">{T.offerText}</p>
+        <ol class="ms-points">{T.offerPoints.map((p) => <li key={p}>{p}</li>)}</ol>
+        <p class="muted ms-note">{T.offerNote} {T.offerLater}</p>
+      </div>
     </Dialog>
   );
 }

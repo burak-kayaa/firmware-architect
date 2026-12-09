@@ -7,7 +7,8 @@ import {
   launchError, missionBuyError, missionOffered, missionUpgradeCost, scienceRatio, spareCost,
 } from '../core/game/mission.ts';
 import {
-  AP_BONUS, CONFIGURABLE, CRUISE_S, EXPOSURE_LEVELS, HERITAGE_STORM_STEP, INTEGRITY_MAX, MISSION_ENTRY, MISSION_UPGRADES, WAVES,
+  AP_BONUS, CONFIGURABLE, CRUISE_S, EXPOSURE_LEVELS, HERITAGE_STORM_STEP, INTEGRITY_MAX, MISSION_ENTRY, MISSION_UPGRADES, STRIKES,
+  WAVES,
 } from '../core/content/mission.ts';
 import { UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { ENTRY_BY_ID } from '../core/content/encyclopedia.ts';
@@ -17,7 +18,7 @@ import { useGame } from '../app/store.ts';
 import type { GameState } from '../core/game/state.ts';
 import type { UpgradeDef } from '../core/sim/model.ts';
 import { CATEGORY_COLOR, CATEGORY_ICON, Icon } from './icons.tsx';
-import { n } from './helpers.ts';
+import { clock, fmtStopped, n } from './helpers.ts';
 import { t } from '../i18n/index.ts';
 
 const ops = (s: GameState, v: number) => fmtOps(v, s.settings.notation);
@@ -132,6 +133,7 @@ function ProbeSummary() {
           {att.limitReason === 'thermal' ? T.attitudeHot(fmtTemp(att.tempC), fmtPct(att.fEffMHz / att.fNomMHz)) : T.attitudeOk(fmtTemp(att.tempC))}
         </dd>
       </dl>
+      {att.limitReason === 'thermal' && <p class="ms-help ms-hot"><Icon name="alert" size={12} /> {T.attitudeHotHelp}</p>}
       {heritage > 0 && <p class="ms-help">{T.stormStrength(fmtPct(1 + HERITAGE_STORM_STEP * heritage))}</p>}
     </div>
   );
@@ -191,6 +193,10 @@ function effectLines(s: GameState, def: UpgradeDef): [string, string, string][] 
   const rel = (x: number, y: number) => Math.abs(y - x) > 1e-6 * Math.max(1e-12, Math.abs(x));
   if (rel(a0.successful, a1.successful)) out.push([T.science, `${ops(s, a0.successful)} → ${ops(s, a1.successful)}`, a1.successful > a0.successful ? 'up' : 'down']);
   if (rel(p0.faultRate, p1.faultRate)) out.push([T.peakFault, `${fmtPct(p0.faultRate, 1)} → ${fmtPct(p1.faultRate, 1)}`, p1.faultRate < p0.faultRate ? 'up' : 'down']);
+  const h0 = flightAttitude(s, L).snap, h1 = flightAttitude(s, next).snap;
+  if (Math.abs(h1.fEffMHz - h0.fEffMHz) > 0.01 * Math.max(1, h0.fEffMHz) && (h0.limitReason === 'thermal' || h1.limitReason === 'thermal')) {
+    out.push([T.attitudeClock, `${fmtMHz(h0.fEffMHz)} → ${fmtMHz(h1.fEffMHz)}`, h1.fEffMHz > h0.fEffMHz ? 'up' : 'down']);
+  }
   if (rel(a0.supplymW - a0.powermW, a1.supplymW - a1.powermW)) {
     const m0 = a0.supplymW - a0.powermW, m1 = a1.supplymW - a1.powermW;
     const f = (x: number) => `${x >= 0 ? '+' : '−'}${fmtPower(Math.abs(x))}`;
@@ -213,6 +219,7 @@ function Flight() {
     <div class="panel-body mission">
       <p class="ms-phase"><span class={`ms-badge ms-badge-${m.phase}`}>{T.phase[m.phase]}</span> {T.title}</p>
       {m.phase === 'cruise' && <p class="ms-lede">{T.cruiseText(fmtDuration(Math.max(0, CRUISE_S - m.t)))}</p>}
+      {m.phase === 'cruise' ? <HowItWorks /> : <details class="ms-how-fold"><summary>{T.howTitle}</summary><HowItWorks bare /></details>}
       {wave && (
         <div class="ms-wave">
           <b>{T.waves[wave.id]}</b>
@@ -228,6 +235,8 @@ function Flight() {
         {ssr && <><dt>{T.stored}</dt><dd class="num">{n(s, m.stored)}</dd></>}
       </dl>
       {m.phase === 'safe' && <p class="ms-help">{T.safePatch}</p>}
+      <WaveList />
+      <Layers />
       <h3 class="ms-h">{T.patches}</h3>
       <p class="ms-help">{T.patchesHelp(fmtDuration(c.delay))}</p>
       <div class="cards">{patches.map((d) => <MissionCard key={d.id} def={d} compact />)}</div>
@@ -236,6 +245,80 @@ function Flight() {
         <p class="ms-help">{T.spareText}</p>
         <button class="btn" disabled={!canBuildSpare(s)} onClick={() => store.actions.buildSpare()}>{T.spare(n(s, spareCost(s)))}</button>
       </div>
+    </div>
+  );
+}
+
+/** What the storm does and what the player does about it. */
+function HowItWorks({ bare = false }: { bare?: boolean }) {
+  const T = t.mission;
+  const list = <ol class="ms-points">{T.howPoints.map((p) => <li key={p}>{p}</li>)}</ol>;
+  if (bare) return list;
+  return (
+    <div class="ms-how">
+      <h3 class="ms-h">{T.howTitle}</h3>
+      {list}
+    </div>
+  );
+}
+
+/** The storm phases, what each one tests, and the strikes that come whatever the probe is made of. */
+function WaveList() {
+  const m = useGame().state.mission!;
+  const T = t.mission;
+  return (
+    <>
+      <h3 class="ms-h">{T.timeline}</h3>
+      <ol class="ms-waves">
+        {WAVES.map((w, i) => {
+          const state = m.phase === 'cruise' ? 'todo' : i < m.wave ? 'done' : i === m.wave ? 'now' : 'todo';
+          const strikes = STRIKES.filter((x) => x.wave === w.id);
+          return (
+            <li key={w.id} class={`ms-wave-row is-${state}`}>
+              <span class="ms-wave-head">
+                {state === 'done' ? <Icon name="ok" size={12} /> : <span class="ms-wave-dot" />}
+                <b>{T.waves[w.id]}</b>
+                <span class="num muted">{clock(w.start)}–{clock(w.end)}</span>
+              </span>
+              <span class="ms-help">{T.waveTests[w.id]}</span>
+              {strikes.map((x) => (
+                <span key={x.at} class={`ms-strike ${m.phase !== 'cruise' && m.stormT >= x.at ? 'is-past' : ''}`}>
+                  <Icon name="alert" size={11} /> {T.strikeMark}: {T.strikes[x.wave]} <span class="num">({clock(x.at)})</span>
+                </span>
+              ))}
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+/** Where the storm's particle hits ended: each protection layer, the logic, and how the faults were cleared. */
+function Layers() {
+  const s = useGame().state;
+  const m = s.mission!;
+  const T = t.mission;
+  const h = m.hits;
+  if (h.total < 1) return null;
+  const reach = Math.max(0, h.total - h.shield - h.hard - h.ecc);
+  const parts: [string, number][] = [['shield', h.shield], ['hard', h.hard], ['ecc', h.ecc], ['reach', reach]];
+  // any hit that got through counts as one, so the rows agree with a stopped share below 100 %
+  const count = (v: number, up = false) => n(s, up ? Math.ceil(v - 1e-9) : Math.floor(v));
+  return (
+    <div class="ms-layers">
+      <h3 class="ms-h">{T.layersTitle}</h3>
+      <div class="ms-layer-bar" aria-hidden="true">
+        {parts.map(([k, v]) => <span key={k} class={`layer-${k}`} style={{ flexGrow: v }} />)}
+      </div>
+      <dl class="ms-rows">
+        <dt>{T.hits}</dt><dd class="num">{count(h.total)}</dd>
+        <dd class="num up ms-row-wide">{T.stopped(fmtStopped((h.total - reach) / h.total))}</dd>
+        {parts.map(([k, v]) => <Fragment key={k}><dt><i class={`ms-key layer-${k}`} />{T.layers[k]}</dt><dd class={`num ${k === 'reach' && v > 1e-9 ? 'down' : ''}`}>{count(v, k === 'reach')}</dd></Fragment>)}
+        <dt>{T.layers.auto}</dt><dd class="num">{m.autoFixed}</dd>
+        <dt>{T.layers.cmd}</dt><dd class="num">{m.cmdFixed}</dd>
+      </dl>
+      <p class="ms-help">{T.layersHelp}</p>
     </div>
   );
 }
@@ -256,6 +339,7 @@ function Done() {
         <span><b>{T.gradeText[grade]}</b><br /><span class="muted">{T.ratio(fmtPct(m.ratio))}</span></span>
       </div>
       <p>{T.doneText}</p>
+      <Layers />
       <h3 class="ms-h">{T.rewards}</h3>
       <ul class="ms-rewards">
         <li><Icon name="star" size={13} /> {T.heritage(heritage)}</li>

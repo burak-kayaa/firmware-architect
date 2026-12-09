@@ -22,6 +22,7 @@ export type Modal =
   | { kind: 'transfer' }
   | { kind: 'confirm-launch' }
   | { kind: 'confirm-spare' }
+  | { kind: 'mission-offer' }
   | { kind: 'dev' };
 
 export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 'unlock' | 'info' | 'warning' | 'event'; title: string; text?: string; until: number }

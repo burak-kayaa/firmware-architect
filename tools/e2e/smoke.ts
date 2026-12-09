@@ -270,6 +270,17 @@ await step('narrow screens get tabs and no sideways scrolling', async () => {
   await m.close();
 });
 
+await step('a finished system puts the mission offer in front of the player', async () => {
+  const p = await openWithSave(browser, server.url, serialize(loadFixture()), { width: 1440, height: 900 });
+  const dlg = p.getByRole('dialog');
+  await dlg.waitFor();
+  assert((await dlg.innerText()).includes('A mission for your system'), 'mission offer dialog missing');
+  await dlg.getByRole('button', { name: 'Accept the mission' }).click();
+  await p.locator('.ms-summary').waitFor();
+  assert(await p.getByRole('dialog').count() === 0, 'offer dialog still open after accepting');
+  await p.context().close();
+});
+
 await step('final mission: prepare, launch and watch the probe', async () => {
   // A finished system (tests/fixtures/complete-save.json) with the mission accepted and the deep-space link researched.
   const st = loadFixture();
@@ -287,6 +298,8 @@ await step('final mission: prepare, launch and watch the probe', async () => {
   await p.getByRole('dialog').getByRole('button', { name: 'Launch' }).click();
   await p.locator('.storm-hud').waitFor();
   assert((await p.locator('.storm-hud').innerText()).includes('Storm in'), 'storm countdown missing');
+  assert(await p.locator('.storm-line').isVisible(), 'storm timeline missing');
+  assert((await p.locator('.ms-how').innerText()).toLowerCase().includes('how the storm plays'), 'storm explanation missing during cruise');
   assert(await p.locator('.board-canvas').isVisible(), 'probe view missing');
   await p.locator('.view-toggle').getByRole('button', { name: 'Ground' }).click();
   await p.locator('.view-toggle').getByRole('button', { name: 'Probe', exact: true }).click();

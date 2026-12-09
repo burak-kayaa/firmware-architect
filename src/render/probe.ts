@@ -4,7 +4,7 @@
 // travelling up the uplink, and the storm events on board. The ending reuses it as a slow drift into the dark.
 
 import type { GameState } from '../core/game/state.ts';
-import { conditionsOf, flightEval } from '../core/game/mission.ts';
+import { conditionsOf, flightEval, layerShares } from '../core/game/mission.ts';
 import { CRUISE_S, STORM_S, WAVES } from '../core/content/mission.ts';
 import { drawText, textWidth } from './font.ts';
 import { H, W } from './layout.ts';
@@ -28,7 +28,11 @@ export interface ProbeRenderer {
   destroy(): void;
 }
 
-interface Streak { x: number; y: number; v: number; len: number; heavy: boolean }
+interface Streak { x: number; y: number; v: number; len: number; heavy: boolean; fate: Fate }
+/** Where a particle that meets the probe ends: the shield, hardened silicon, error correction or the logic. */
+type Fate = 'shield' | 'hard' | 'ecc' | 'reach' | 'miss';
+interface Flash { x: number; y: number; t: number; fate: Fate }
+const FLASH: Record<Fate, string> = { shield: '#56ccf2', hard: '#3ddc84', ecc: '#bb86fc', reach: '#ffffff', miss: '#ffffff' };
 
 export function createProbeRenderer(canvas: HTMLCanvasElement): ProbeRenderer {
   const ctx = canvas.getContext('2d')!;
@@ -38,6 +42,15 @@ export function createProbeRenderer(canvas: HTMLCanvasElement): ProbeRenderer {
   const stars = Array.from({ length: 140 }, () => ({ x: rand() * W, y: rand() * H, b: rand() < 0.12 ? 2 : rand() < 0.4 ? 1 : 0, ph: rand() * 6.28 }));
   const streaks: Streak[] = [];
   const sparks: { x: number; y: number; t: number }[] = [];
+  const flashes: Flash[] = [];
+  let shares = { shield: 0, hard: 0, ecc: 0, reach: 1 };
+  /** About one streak in four flies at the probe; its fate follows the protection layers' shares. */
+  const fate = (): Fate => {
+    if (rand() > 0.25) return 'miss';
+    let r = rand();
+    for (const k of ['shield', 'hard', 'ecc'] as const) { if (r < shares[k]) return k; r -= shares[k]; }
+    return 'reach';
+  };
   let time = 0;
   let drift = 0;
   let endT = 0;
@@ -103,13 +116,36 @@ export function createProbeRenderer(canvas: HTMLCanvasElement): ProbeRenderer {
 
     // ---- particle flux ----
     const flux = storm ? c.flux : 0;
+    const flight = m && storm ? flightEval(state) : null;
+    if (flight) shares = layerShares(flight.stats);
+    // the probe's centre, needed before it is drawn: particles that fly at it end on its protection layers
+    const pcx = mode === 'ending' ? 160 + Math.min(120, endT * 2.4) : 158, pcy = mode === 'ending' ? 92 + Math.min(50, endT * 3) : 92;
     const want = Math.round((reduced ? 10 : 40) * Math.min(1.6, flux));
-    while (streaks.length < want) streaks.push({ x: -10 - rand() * 60, y: rand() * H, v: 160 + rand() * 140, len: 3 + Math.floor(rand() * 5), heavy: rand() < (wave?.id === 'latchup' ? 0.35 : 0.08) });
+    const spawn = (st: Streak) => {
+      st.fate = fate();
+      // a particle aimed at the probe starts on a line that crosses it
+      if (st.fate !== 'miss') st.y = pcy - 6 + rand() * 12 - (pcx - st.x) * 0.12;
+    };
+    while (streaks.length < want) {
+      const st: Streak = { x: -10 - rand() * 60, y: rand() * H, v: 160 + rand() * 140, len: 3 + Math.floor(rand() * 5), heavy: rand() < (wave?.id === 'latchup' ? 0.35 : 0.08), fate: 'miss' };
+      spawn(st);
+      streaks.push(st);
+    }
     if (streaks.length > want) streaks.length = want;
     for (const st of streaks) {
       st.x += st.v * live;
       st.y += st.v * 0.12 * live;
-      if (st.x > W + 10 || st.y > H + 5) { st.x = -10 - rand() * 40; st.y = rand() * H * 0.9; }
+      if (st.fate !== 'miss') {
+        // the shield stops it at the hull, the other layers inside it
+        const stopX = st.fate === 'shield' ? pcx - 16 : pcx - 6 + (st.y % 7);
+        if (st.x >= stopX) {
+          if (!reduced || rand() < 0.5) flashes.push({ x: stopX, y: st.y, t: 0, fate: st.fate });
+          st.x = -10 - rand() * 40; st.y = rand() * H * 0.9;
+          spawn(st);
+          continue;
+        }
+      }
+      if (st.x > W + 10 || st.y > H + 5) { st.x = -10 - rand() * 40; st.y = rand() * H * 0.9; spawn(st); }
       ctx.globalAlpha = 0.85;
       R(ctx, st.x - st.len, st.y, st.len, 1, st.heavy ? P.ion : P.proton);
       ctx.globalAlpha = 1;
@@ -136,7 +172,7 @@ export function createProbeRenderer(canvas: HTMLCanvasElement): ProbeRenderer {
     const px = mode === 'ending' ? 160 + Math.min(120, endT * 2.4) : 158;
     const py = (mode === 'ending' ? 92 + Math.min(50, endT * 3) : 92) + bob;
     const away = wave?.id === 'attitude' && storm;   // antenna turned away from Earth, radiators to the Sun
-    const flightSnap = m ? flightEval(state).snap : null;
+    const flightSnap = flight ? flight.snap : m ? flightEval(state).snap : null;
     const hot = flightSnap ? flightSnap.limitReason === 'thermal' : false;
     drawProbe(ctx, px, py, { away, hot, dim: safe, time: reduced ? 0 : time, outage: m ? m.otaOutage > 0 || m.events.some((e) => e.id === 'sefi') : false });
 
@@ -148,6 +184,26 @@ export function createProbeRenderer(canvas: HTMLCanvasElement): ProbeRenderer {
         R(ctx, px - 6, py - 4, 12, 8, P.bad);
         ctx.globalAlpha = 1;
       }
+    }
+    // particles stopped by the protection layers: a ring on the shield, a tick inside the hull
+    for (let i = flashes.length - 1; i >= 0; i--) {
+      const f = flashes[i];
+      f.t += dt;
+      if (f.t > 0.3) { flashes.splice(i, 1); continue; }
+      const col = FLASH[f.fate];
+      ctx.globalAlpha = 1 - f.t / 0.3;
+      if (f.fate === 'shield') {
+        const r = 2 + Math.floor(f.t * 12);
+        R(ctx, f.x - 1, f.y - r, 1, r * 2 + 1, col);
+        R(ctx, f.x - 2, f.y - r + 1, 1, 1, col);
+        R(ctx, f.x - 2, f.y + r - 1, 1, 1, col);
+      } else if (f.fate === 'reach') {
+        R(ctx, f.x - 1, f.y, 3, 1, col); R(ctx, f.x, f.y - 1, 1, 3, col);
+        if (f.t < 0.08) R(ctx, f.x - 2, f.y - 2, 5, 5, P.bad);
+      } else {
+        R(ctx, f.x, f.y, 2, 2, col);
+      }
+      ctx.globalAlpha = 1;
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
@@ -194,7 +250,7 @@ export function createProbeRenderer(canvas: HTMLCanvasElement): ProbeRenderer {
     }
   }
 
-  return { draw, destroy: () => { streaks.length = 0; sparks.length = 0; } };
+  return { draw, destroy: () => { streaks.length = 0; sparks.length = 0; flashes.length = 0; } };
 }
 
 function disk(c: Ctx, cx: number, cy: number, r: number, col: string): void {

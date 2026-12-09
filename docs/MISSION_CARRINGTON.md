@@ -1,6 +1,6 @@
 # Firmware Architect: Final Mission "Carrington" (tasarım)
 
-> **Sürüm:** 1.0 · **Tarih:** 2026-12-09 · **Durum:** uygulandı (kararlar: DECISIONS.md D-048…D-056)
+> **Sürüm:** 1.1 · **Tarih:** 2026-12-09 · **Durum:** uygulandı (kararlar: DECISIONS.md D-048…D-056, D-058)
 > **Kapsam:** Oyun sonu genişlemesi (DLC tarzı): Custom ASIC'ten sonra açılan görev, hazırlık, fırlatma, final boss
 > (güneş fırtınası), final ekranı ve ödüller.
 > **Sayılar kalibre edildi** (`npm run balance:mission`, §13). Kesin değerlerin kaynağı `src/core/content/mission.ts`,
@@ -41,7 +41,9 @@ otomasyon kararları ilk kez hepsi birlikte sınanır.
 
 ## 2. Yerleşim
 
-- **Açılma:** `sys.complete = 1` olduğu anda (Custom ASIC). Mevcut "System complete" bildirimi görev teklifine dönüşür.
+- **Açılma:** `sys.complete = 1` olduğu anda (Custom ASIC). Teklif oyuncunun önüne bir **pencere** olarak gelir
+  (nesil başına bir kez, ekranda başka pencere yokken; `discovered` içindeki `mission_offer` anahtarı). "Not now" ile
+  kapatılırsa Görev sekmesi açık kalır ve teklif orada bekler (D-058).
 - **Çağ:** Üst bardaki çağ çipine **Era 7: Deep Space** eklenir. Bu çağ diğerleri gibi `sys.era`'yı değiştirmez:
   yer sistemi Era 6'da kalır, Era 7 yalnızca sondayı kapsar.
 - **İsteğe bağlı:** Prestij görev olmadan da yapılabilir. Görev her nesilde bir kez oynanır.
@@ -62,7 +64,7 @@ otomasyon kararları ilk kez hepsi birlikte sınanır.
 
 | Faz | Süre (×1) | Oyuncu ne yapıyor |
 |---|---|---|
-| Teklif | anlık | Görev brifingini okur, "Accept mission" der. |
+| Teklif | anlık | Pencerede görev brifingini okur, "Accept the mission" der. |
 | Hazırlık | 30–45 dk (hedef) | Görev araştırmaları, görev yükseltmeleri, uçuş konfigürasyonu. Normal hız seçimi geçerli. |
 | Launch + Cruise | ~3 dk | Kısa sahne: fırlatma, sistem kontrolü, mesafe ve ışık gecikmesi artmaya başlar. İlk "uzay" snapshot'ı ve bilim verisi akışı. |
 | Fırtına | 12 dk (×1'e kilitli, §12.4) | Boss. |
@@ -186,6 +188,39 @@ Tehlikeler oyun dakikası başına beklenen olay sayısıdır. Yer olayları son
 
 Radyo karartması bir olay değil, evre 4'ün koşuludur (downlink 0; SSR veriyi saklar).
 
+#### Kesin çarpmalar (set piece, D-058)
+
+Zar tamamen sertleştirmeye bağlı olsaydı her şeyi alan oyuncu 12 dakikada **sıfır olay** görüyordu (maruziyet 0,0008;
+en sertleştirilmiş bot 0,024). Bu yüzden fırtınanın üç sabit anı vardır. Bunlar sonda neyden yapılmış olursa olsun
+gelir; sertleştirme önleyemez, yalnızca otomasyon (Latch-up Protection, Automatic Fault Recovery, FDIR) Dünya'nın
+araya girmesine gerek bırakmaz. Olay sınırı (3) bunlara uygulanmaz, aynı olay zaten sürüyorsa yenisi eklenmez.
+
+| Fırtına saniyesi | Evre | Çarpma | Olay |
+|--:|---|---|---|
+| 100 | Proton Storm | Proton burst | SEU |
+| 270 | Latch-up Barrage | Heavy-ion strike | SEL |
+| 580 | CME Shock Front | Şok cephesi sondaya çarpar (sahnedeki cephe sondaya ulaştığı an) | SEU |
+
+SEFI hiçbir zaman kesin çarpma değildir: "Zero Downtime" başarımı ulaşılabilir kalır. CME için SEU + Data Corruption
+denendi; 12 tohumda hazırlıksız bot bir koşuyu bitiremedi ve `prepared` ile `slow-hands` safe mode'a düştü, bu yüzden
+tek olaya inildi. Safe Mode'dan dönüşte evre baştan oynandığı için o evrenin çarpması da yeniden gelir.
+
+#### Parçacık çarpmaları ve koruma katmanları
+
+Çarpmalar **sayılır, zarla atılmaz** (deterministik ve zaman bölünmesinden bağımsız):
+
+```text
+çarpma/sn = HIT_RATE (2) × flux × √nodes
+kalkan    = 1 − env.shield
+sertleştirme (rad-hard, TMR) = env.shield × (1 − rel.stormMult)
+hata düzeltme (ECC, CRC, MMU, self-healing, scrubbing) = env.shield × rel.stormMult × (1 − rel.faultMult × rel.scrub)
+mantığa ulaşan = env.shield × rel.stormMult × rel.faultMult × rel.scrub
+```
+
+Sayaçlar (`m.hits`, `m.autoFixed`, `m.cmdFixed`) simülasyonu değiştirmez, yalnızca oyuncuya yatırımın ne işe
+yaradığını gösterir: tam korumalı sonda bir fırtınada ~2.400 çarpmanın %99,98'ini durdurur, sahnede her katman kendi
+renginde parlar (kalkan mavi halka, sertleştirme yeşil, hata düzeltme mor, ulaşan beyaz/kırmızı kıvılcım).
+
 `E = flux × env.shield × rel.stormMult × rel.faultMult × √nodes` sondanın **radyasyon maruziyetidir**. Önceki çağlardan
 gelen `rel.faultMult` (CRC, ECC, MMU, Fault-tolerant Firmware, Redundant Controller, Self-healing) burada doğrudan sayılır.
 
@@ -236,10 +271,15 @@ referans aynı sondanın sakin hali yapıldı (D-050). Görev hedefi yalnızca f
 
 Fırlatmadan sonra tezgâh **sonda sahnesini** gösterir (`src/render/probe.ts`: yıldızlar, mesafeyle küçülen Güneş,
 sonda, parçacık akısı, CME cephesi, downlink ve yoldaki komutlar). "Probe / Ground" düğmesi yer kartına geçirir.
-Sahnenin altında bir bant: evre adı ve kalan süre, Integrity çubuğu, sakin uzaya göre bilim yüzdesi, ışık gecikmesi,
-akı, karartma uyarısı. "Probe status" paneli uçuş olaylarını gösterir: komut gönderme, uplink geri sayımı, sondanın
+Sahnenin altında bir bant: altı evreyi ve üç kesin çarpmayı gösteren zaman şeridi, evre adı ve kalan süre, Integrity
+çubuğu, sakin uzaya göre bilim yüzdesi, ışık gecikmesi, akı, çarpma sayacı ve durdurulan pay, sıradaki evre, karartma
+uyarısı ve **aşırı ısınma** uyarısı (termal kısıt saati nominalin %90'ının altına indirince; ayrıca `hot`/`cool` log
+kaydı ve toast). "Probe status" paneli uçuş olaylarını gösterir: komut gönderme, uplink geri sayımı, sondanın
 kendi onarımına ya da düğümün yanmasına kalan süre. Yer olayları kendi yerinde kalır. Görev sekmesi ayrıntıları ve OTA
-yamalarını taşır. Constraint Ladder yer sistemini göstermeye devam eder.
+yamalarını taşır: yolculukta açık, fırtınada katlanmış "How the storm plays" kutusu, evre listesi (her evrenin neyi
+sınadığı ve kesin çarpması) ve koruma katmanları dökümü (final panelinde ve final ekranında da). Kesin çarpma bir
+toast ile duyurulur; toast sondadaki otomasyonun onu karşılayıp karşılamadığını söyler. Hazırlık panelinde güvenli
+konumda saat kısılıyorsa ısı bedelini açıklayan bir not ve görev kartlarında "güvenli konumda saat" etkisi gösterilir. Constraint Ladder yer sistemini göstermeye devam eder.
 
 ---
 
@@ -468,14 +508,17 @@ süredir; komut yine ışık gecikmesini bekler.
 |---|---|---|
 | Makul setin hazırlık süresi (×1) | ≤ 45 dk | 18:15 |
 | `prepared` ilk denemede geçer | not ≥ B | S, Safe Mode yok |
-| `unprepared` ilk denemede kaybeder, sonra geçer | Safe Mode 1–3 | 3 Safe Mode, C |
+| `unprepared` ilk denemede kaybeder, sonra geçer | Safe Mode 1–3 | 2 Safe Mode, B |
 | `hands-off` | not ≥ A | S |
 | `minimal` fırtınayı bedavaya geçmez | not < S | B |
 | Tek dominant strateji yok | `prepared` ile `hands-off` arasında R farkı ≤ 15 puan | %95 / %99 |
 | Her bot bitirir | kilitlenme yok | hepsi |
 
-12 farklı tohumla (elle ölçüm): `prepared` ve `hands-off` 12/12 S; `hardened` 12/12 A; `unprepared` çoğunlukla C,
-koşu başına ortalama 3,3 Safe Mode; `minimal` B–C; `big-probe` ve `slow-hands` S/A karışık. Ölçülmeyenler: rastgele
+12 farklı tohumla (elle ölçüm, kesin çarpmalarla): `prepared` ve `hands-off` 12/12 S; `hardened` 12/12 A;
+`unprepared` çoğunlukla C, koşu başına ortalama 3,2 Safe Mode; `minimal` B–C; `big-probe` 8 S / 4 A; `slow-hands`
+9 S / 3 A. Kesin çarpmalar `prepared`'ın en düşük bütünlüğünü ortalama 53'ten 38'e indirdi. Her şeyi alan sonda:
+3 kesin çarpma, hepsi sondada onarılır; güvenli konumda Full TMR ve 3 kat kalkan yüzünden 113 °C'de saat %10'a
+kısılır ve not A'da kalır (bilinçli trade-off; artık bant ve hazırlık paneli bunu söylüyor). Ölçülmeyenler: rastgele
 botlar ve Heritage 5 fırtınası (§15).
 
 ### 13.3 Testler

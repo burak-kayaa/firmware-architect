@@ -9,14 +9,16 @@ import { createBoardRenderer, type BoardRenderer } from '../render/board.ts';
 import { H, W, hoverBox, type Rect } from '../render/layout.ts';
 import { partInfo, type PartInfo } from './partInfo.ts';
 import { Icon } from './icons.tsx';
-import { clock, n, platformLine } from './helpers.ts';
+import { clock, fmtStopped, n, platformLine } from './helpers.ts';
 import { t } from '../i18n/index.ts';
 import { logText } from '../i18n/log.ts';
 import { createProbeRenderer } from '../render/probe.ts';
 import {
-  autoFixAfter, canBuildSpare, commandPending, conditionsOf, flightEval, inFlight, retryEasing, scienceRatio, spareCost,
+  autoFixAfter, canBuildSpare, commandPending, conditionsOf, flightEval, inFlight, overheating, retryEasing, scienceRatio, spareCost,
+  stoppedShare,
 } from '../core/game/mission.ts';
-import { CRUISE_S, FLIGHT_EVENT_BY_ID, INTEGRITY_MAX, SAFE_S, WAVES } from '../core/content/mission.ts';
+import { CRUISE_S, FLIGHT_EVENT_BY_ID, INTEGRITY_MAX, SAFE_S, STORM_S, STRIKES, WAVES } from '../core/content/mission.ts';
+import type { MissionState } from '../core/game/state.ts';
 import { fmtPct } from '../core/format.ts';
 
 export function Bench() {
@@ -137,8 +139,13 @@ function StormHud() {
   const wave = m.phase === 'storm' || m.phase === 'safe' ? WAVES[Math.max(0, m.wave)] : null;
   const label = m.phase === 'cruise' ? T.stormIn(fmtDuration(Math.max(0, CRUISE_S - m.t))) : wave ? T.waves[wave.id] : T.phase[m.phase];
   const integ = m.integrity / INTEGRITY_MAX;
+  const snap = m.phase === 'storm' ? flightEval(s).snap : null;
+  const clockShare = snap ? snap.fEffMHz / snap.fNomMHz : 1;
+  const next = m.phase === 'storm' || m.phase === 'cruise' ? WAVES[Math.max(0, m.wave) + (m.phase === 'cruise' ? 0 : 1)] : undefined;
+  const nextIn = next ? (m.phase === 'cruise' ? CRUISE_S - m.t : next.start - m.stormT) : 0;
   return (
     <div class="storm-hud" role="status" aria-label={T.hud}>
+      {m.phase !== 'done' && <StormTimeline m={m} />}
       <div class="storm-hud-wave"><b>{label}</b>{wave && m.phase === 'storm' && <span class="num muted"> {clock(wave.end - m.stormT)}</span>}</div>
       {m.phase !== 'done' && (
         <div class="storm-hud-row">
@@ -152,8 +159,41 @@ function StormHud() {
         {m.phase !== 'done' && <span>· {T.delay} {fmtDuration(c.delay)}</span>}
         {m.phase === 'storm' && <span>· {T.flux} {fmtPct(c.flux)}</span>}
       </div>
+      {m.hits.total >= 1 && (
+        <div class="storm-hud-row num storm-hud-hits">
+          <span>{T.hits} {n(s, Math.floor(m.hits.total))}</span>
+          <span class="up">· {T.stopped(fmtStopped(stoppedShare(m.hits)))}</span>
+        </div>
+      )}
+      {next && m.phase !== 'done' && <div class="storm-hud-row muted">{T.next(T.waves[next.id], fmtDuration(Math.max(0, nextIn)))}</div>}
       {m.phase === 'storm' && c.blackout && <div class="storm-hud-alert">{T.blackout}</div>}
       {m.phase === 'storm' && !c.blackout && c.downlink < 1 && <div class="storm-hud-warn">{T.downlink(fmtPct(c.downlink))}</div>}
+      {snap && overheating(snap) && <div class="storm-hud-alert">{T.throttle(fmtPct(clockShare))}</div>}
+      {snap && !overheating(snap) && snap.limitReason === 'power' && clockShare < 0.9 && <div class="storm-hud-warn">{T.powerThrottle(fmtPct(clockShare))}</div>}
+    </div>
+  );
+}
+
+/** The six storm phases as one strip: where the storm is, what is left, and the three certain strikes. */
+function StormTimeline({ m }: { m: MissionState }) {
+  const T = t.mission;
+  const now = m.phase === 'cruise' ? 0 : m.stormT;
+  return (
+    <div class="storm-line" aria-label={T.timeline}>
+      {WAVES.map((w, i) => {
+        const state = m.phase === 'cruise' ? 'todo' : i < m.wave ? 'done' : i === m.wave ? 'now' : 'todo';
+        const fill = state === 'done' ? 1 : state === 'now' ? (now - w.start) / (w.end - w.start) : 0;
+        return (
+          <span key={w.id} class={`storm-seg is-${state} wave-${w.id}`} style={{ flexGrow: w.end - w.start }}
+            title={`${T.waves[w.id]} · ${T.waveTests[w.id]}`}>
+            <i style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%` }} />
+          </span>
+        );
+      })}
+      {STRIKES.map((x) => (
+        <b key={x.at} class={`storm-strike ${now >= x.at ? 'is-past' : ''}`} style={{ left: `${(x.at / STORM_S) * 100}%` }}
+          title={`${T.strikeMark}: ${T.strikes[x.wave]}`} />
+      ))}
     </div>
   );
 }
@@ -189,7 +229,7 @@ function FlightEvents() {
     <section class="panel flight-events" aria-live="polite">
       <div class="panel-head"><h2 class="panel-title"><Icon name="probe" size={13} /> {T.hud}</h2></div>
       <div class="panel-body events">
-        {m.events.length === 0 && <p class="no-events">{T.noEvents}</p>}
+        {m.events.length === 0 && <p class="no-events">{m.hits.total >= 1 ? T.noEventsShield(n(s, Math.floor(m.hits.shield + m.hits.hard + m.hits.ecc))) : T.noEvents}</p>}
         {m.events.map((e) => {
           const def = FLIGHT_EVENT_BY_ID[e.id];
           if (!def) return null;

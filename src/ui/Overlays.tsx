@@ -213,6 +213,7 @@ export function Ending() {
     [T.endRows.events, String(s.stats.eventsTotal)],
     [T.endRows.grade, `${m.grade ?? '—'} · ${m.grade ? T.gradeText[m.grade] : ''}`],
     [T.endRows.science, fmtPct(m.ratio)],
+    [T.endRows.hits, `${n(s, Math.floor(m.hits.shield + m.hits.hard + m.hits.ecc))} / ${n(s, Math.floor(m.hits.total))}`],
     [T.endRows.commands, String(m.manual)],
     [T.endRows.time, fmtDuration(s.stats.gameTime)],
   ];

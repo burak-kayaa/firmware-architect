@@ -287,6 +287,12 @@ function validateMission(x: unknown, s: GameState, repaired: string[]): MissionS
   m.safeModes = Math.floor(f(x.safeModes, 0));
   m.manual = Math.floor(f(x.manual, 0));
   m.sefi = Math.floor(f(x.sefi, 0));
+  const h = isObj(x.hits) ? x.hits : {};
+  m.hits = { total: f(h.total, 0), shield: f(h.shield, 0), hard: f(h.hard, 0), ecc: f(h.ecc, 0) };
+  if (m.hits.shield + m.hits.hard + m.hits.ecc > m.hits.total * (1 + 1e-9)) { repaired.push('mission: hit counts'); m.hits = { total: 0, shield: 0, hard: 0, ecc: 0 }; }
+  m.autoFixed = Math.floor(f(x.autoFixed, 0));
+  m.cmdFixed = Math.floor(f(x.cmdFixed, 0));
+  m.hot = x.hot === true && m.phase === 'storm';
   m.spent = f(x.spent, 0);
   m.launches = Math.floor(f(x.launches, m.phase === 'prep' ? 0 : 1));
   m.grade = x.grade === 'S' || x.grade === 'A' || x.grade === 'B' || x.grade === 'C' ? x.grade : null;

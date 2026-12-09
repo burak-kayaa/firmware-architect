@@ -24,7 +24,8 @@ export type LogMsg =
   | { k: 'flight'; ev: 'event' | 'fixed' | 'autoFixed' | 'resolved' | 'sent' | 'burned' | 'failover'; id: string }
   | { k: 'ota'; ev: 'sent' | 'applied'; id: string }
   | { k: 'grade'; grade: string; pct: number };
-export type MissionLogKey = 'accepted' | 'launch' | 'storm' | 'safe' | 'resume' | 'done' | 'spare' | 'heritage' | 'apBonus';
+export type MissionLogKey = 'accepted' | 'launch' | 'storm' | 'safe' | 'resume' | 'done' | 'spare' | 'heritage' | 'apBonus'
+  | 'strike' | 'hot' | 'cool';
 export interface LogEntry { n: number; t: number; kind: LogKind; text: string; m?: LogMsg }
 
 export interface OfflineReport {
@@ -60,6 +61,8 @@ export interface Settings {
 // ---------------------------------------------------------------------------
 export type MissionPhase = 'prep' | 'cruise' | 'storm' | 'safe' | 'done';
 export interface UplinkCommand { kind: 'fix' | 'ota'; id: string; eta: number }   // eta on the mission clock
+/** Particle hits during the storm and the protection layer that stopped them (the rest reached the logic). */
+export interface MissionHits { total: number; shield: number; hard: number; ecc: number }
 export interface MissionCheckpoint { science: number; baseline: number; stored: number; burned: number; failoverUsed: boolean }
 
 export interface MissionState {
@@ -87,6 +90,10 @@ export interface MissionState {
   safeModes: number;
   manual: number;           // commands sent by hand during the storm
   sefi: number;             // functional interrupts suffered during the storm
+  hits: MissionHits;        // particle hits during the storm (counted, not rolled) and what stopped them
+  autoFixed: number;        // storm faults the probe cleared by itself
+  cmdFixed: number;         // storm faults cleared by a command from Earth
+  hot: boolean;             // the probe is throttling its clock to stay within its temperature limit
   spent: number;            // credits spent on mission upgrades (spare probe price)
   launches: number;
   grade: 'S' | 'A' | 'B' | 'C' | null;

@@ -9,7 +9,13 @@ import { RESEARCH_BY_ID } from '../core/content/research.ts';
 import { EVENT_BY_ID } from '../core/content/events.ts';
 import { t } from '../i18n/index.ts';
 import { logText, researchUnlocks } from '../i18n/log.ts';
-import { WAVES } from '../core/content/mission.ts';
+import { STRIKES, WAVES } from '../core/content/mission.ts';
+import { autoFixAfter, conditionsOf, flightEval, missionOffered } from '../core/game/mission.ts';
+import { isDiscovered } from '../core/game/engine.ts';
+import { fmtDuration } from '../core/format.ts';
+
+/** Discovery key set once the mission offer has been put in front of the player (once per generation). */
+export const OFFER_SEEN = 'mission_offer';
 
 export class Feedback {
   private seen = 0;
@@ -31,6 +37,7 @@ export class Feedback {
     if (s !== this.state) this.skip();
     const snap = snapshotOf(s);
     this.store.audio.setBoard(snap.era, (s.levels.active_cooling ?? 0) > 0);
+    this.offer(s);
     if (s.logSeq <= this.seen) return;
     const fresh = s.log.filter((l) => l.n > this.seen);
     this.seen = s.logSeq;
@@ -87,6 +94,15 @@ export class Feedback {
     }
   }
 
+  /** The mission offer comes as a dialog, once, as soon as the system is finished and nothing else is on screen. */
+  private offer(s: GameState): void {
+    const { ui } = this.store;
+    if (s.mission !== null || ui.modal !== null || ui.ending || ui.fatal || ui.lockedOut || isDiscovered(s, OFFER_SEEN) || !missionOffered(s)) return;
+    s.discovered.push(OFFER_SEEN);
+    this.store.setUi({ modal: { kind: 'mission-offer' } });
+    this.store.audio.play('era');
+  }
+
   /** Final mission entries: the storm phases and big moments get a toast, faults on board only a sound. */
   private mission(l: LogEntry): void {
     const { store } = this;
@@ -109,6 +125,20 @@ export class Feedback {
         case 'accepted':
         case 'launch':
           store.toast({ kind: 'era', title: T.title, text: logText(l) }, 6000);
+          break;
+        case 'strike': {
+          const strike = STRIKES[m.v ?? -1];
+          if (!strike) break;
+          const s = store.state;
+          const stats = flightEval(s).stats;
+          const onboard = strike.events.every((id) => Number.isFinite(autoFixAfter(stats, id)));
+          const text = onboard ? T.strikeAuto : T.strikeManual(fmtDuration(conditionsOf(s.mission).delay));
+          store.toast({ kind: 'warning', title: T.strikes[strike.wave], text }, 8000);
+          audio.play('alert');
+          break;
+        }
+        case 'hot':
+          store.toast({ kind: 'warning', title: T.hotToast, text: logText(l) }, 7000);
           break;
         case 'storm':
         case 'safe':

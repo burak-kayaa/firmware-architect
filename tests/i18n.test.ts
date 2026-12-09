@@ -100,7 +100,7 @@ describe('structured log', () => {
     { k: 'achievement', id: 'hello_world' }, { k: 'discover', key: 'memory' }, { k: 'era', era: 3 },
     { k: 'complete' }, { k: 'generation', gen: 2, ap: 5 }, { k: 'speed', speed: 3 }, { k: 'powerOn', speed: 1 },
     { k: 'imported' },
-    ...(['accepted', 'launch', 'storm', 'safe', 'resume', 'spare', 'heritage', 'apBonus'] as const).map((key) => ({ k: 'mission', key, v: 2 }) as LogMsg),
+    ...(['accepted', 'launch', 'storm', 'safe', 'resume', 'spare', 'heritage', 'apBonus', 'strike', 'hot', 'cool'] as const).map((key) => ({ k: 'mission', key, v: 2 }) as LogMsg),
     { k: 'wave', wave: 4 }, { k: 'grade', grade: 'A', pct: 81 },
     ...(['event', 'fixed', 'autoFixed', 'resolved', 'sent', 'burned', 'failover'] as const).map((ev) => ({ k: 'flight', ev, id: 'sel' }) as LogMsg),
     { k: 'flight', ev: 'event', id: 'brownout' }, { k: 'ota', ev: 'sent', id: 'fdir' }, { k: 'ota', ev: 'applied', id: 'memory_scrubbing' },
