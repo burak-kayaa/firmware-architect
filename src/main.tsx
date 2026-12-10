@@ -112,6 +112,12 @@ if (!boot.fatal) {
   if (!persistent) store.toast({ kind: 'warning', title: t.boot.notSaved, text: t.boot.notSavedText }, 12000);
 }
 
+// Browsers allow sound only after a gesture. Any gesture will do, on whatever it lands: the music of a loaded game must
+// not wait for a button that happens to make a sound. Kept for good, because the browser may suspend the audio again.
+for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) {
+  window.addEventListener(type, () => { if (audio.sfxOn || audio.musicOn) audio.unlock(); }, { capture: true, passive: true });
+}
+
 // A soft tick when the mouse reaches something clickable. Moving within one item (a card and its button) is silent.
 const HOVERABLE = 'button:not(:disabled), [role="tab"], .card, summary, a[href], input[type="range"]:not(:disabled), .seg button';
 let hovered: Element | null = null;

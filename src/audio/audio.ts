@@ -29,7 +29,8 @@ export class AudioEngine {
 
   /** Call from a user gesture: browsers only allow audio after one. */
   unlock(): void {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
+    // not only 'suspended': iOS also reports 'interrupted' after a call or a switch of apps
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { /* the next gesture tries again */ }); return; }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     const ctx = new AC();
