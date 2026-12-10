@@ -18,7 +18,7 @@ darboğaz yaratır. Oyuncu bunları donanım ya da firmware ile çözer.
 43 başarım, prestij (10 perk), 55 girdilik ansiklopedi, çevrimdışı ilerleme, ×1/×3/×10 hız, PWA ve tek dosyalık sürüm.
 Sistemi tamamlayan oyuncuyu isteğe bağlı bir son görev bekler: ASIC'ini bir derin uzay sondasında uçurup bir güneş
 fırtınasını atlatmak ([Final Mission: Carrington](docs/MISSION_CARRINGTON.md)). Uçuşun her evresinde isteğe bağlı
-kısa bir minigame vardır (Görev Kontrol).
+kısa bir minigame vardır (Görev Kontrol). Oyuncu sistemini görsel, video ya da metin olarak paylaşabilir.
 Doğrulama ve bilinen eksikler: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 | Hız | Bitirme süresi (bot simülasyonu, gerçek zaman) |
@@ -83,6 +83,7 @@ E2E testi `playwright-core` ile sistemdeki Chromium'u kullanır (varsayılan `/u
 src/
   core/sim/       saf simülasyon modeli: stat pipeline, kapasiteler, darboğaz, waterfall kayıp dağılımı
   core/minigames/ son görevin minigame'leri (saf, deterministik)
+  share/         paylaşım kartları (model saf, çizim canvas)
   core/game/      oyun durumu, satın alma, araştırma, zaman entegrasyonu, çevrimdışı, otomasyon, olaylar, prestij, kayıt
   core/content/   veri: yükseltmeler, araştırmalar, olaylar, başarımlar, perk'ler, ansiklopedi, son görev
   app/            tarayıcı tarafı: store, aksiyonlar, oyun döngüsü, sekme kilidi, PWA kaydı, ses/bildirim eşlemesi

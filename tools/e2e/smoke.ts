@@ -240,6 +240,40 @@ await step('settings export the save as a code', async () => {
   await page.locator('.modal').waitFor({ state: 'detached' });
 });
 
+await step('a card about the system can be copied, saved and filmed', async () => {
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Share your system' }).click();
+  const canvas = page.locator('.share-preview canvas');
+  await canvas.waitFor();
+  assert(await page.locator('.share-kind').count() === 6, 'the mission card is offered before the mission');
+  const sizes = new Set<string>();
+  for (const f of ['Wide', 'Portrait', 'Story']) {
+    await page.locator('.share-formats').getByRole('button', { name: f }).click();
+    sizes.add(await canvas.evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`));
+  }
+  assert(sizes.size === 3, 'the shapes are the same size');
+  await page.locator('.share-kind', { hasText: 'Parts' }).click();
+  await page.getByLabel('System name').fill('Deneme ğşı');
+  const file = async (name: RegExp): Promise<string> => {
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.getByRole('button', { name }).click()]);
+    const bytes = readFileSync(await d.path());
+    assert(bytes.length > 10_000, `${d.suggestedFilename()} is nearly empty`);
+    return d.suggestedFilename();
+  };
+  assert(await file(/Download image/) === 'firmware-architect-parts.png', 'wrong file name');
+  await page.getByRole('button', { name: 'Copy image' }).click();
+  await page.locator('.share-status', { hasText: 'Image copied' }).waitFor();
+  const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((x) => x.types));
+  assert(types.includes('image/png'), 'no image on the clipboard');
+  await page.getByRole('button', { name: 'Copy text' }).click();
+  await page.locator('.share-status', { hasText: 'Text copied' }).waitFor();
+  assert((await page.evaluate(() => navigator.clipboard.readText())).startsWith('Deneme ğşı'), 'the text misses the name');
+  await page.locator('.share-formats').getByRole('button', { name: 'Wide' }).click();
+  assert(/\.(webm|mp4)$/.test(await file(/Record video/)), 'no video');
+  await page.keyboard.press('Escape');
+  await page.locator('.modal').waitFor({ state: 'detached' });
+});
+
 await step('seven logo taps open the hidden developer mode', async () => {
   const dev = page.getByRole('button', { name: 'Developer mode' });
   assert(await dev.count() === 0, 'developer mode visible before the taps');

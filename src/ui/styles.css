@@ -119,6 +119,35 @@ button:disabled { cursor: default; }
 .icon-btn:hover { background: var(--raised); color: var(--text); }
 .icon-btn .dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 
+/* share dialog */
+.share { display: grid; grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: auto 1fr; gap: 14px 16px; align-items: start; }
+.share-preview { display: grid; place-items: center; min-height: 200px; padding: 8px; border-radius: var(--radius); background: #0b0c0f; border: 1px solid var(--edge-soft); }
+.share-preview canvas { display: block; max-width: 100%; max-height: min(52vh, 460px); }
+.share-side { grid-column: 2; grid-row: 1 / 3; display: grid; gap: 10px; }
+.share-kinds { display: grid; gap: 4px; }
+.share-kind { display: grid; text-align: left; padding: 5px 10px; background: transparent; border: 1px solid var(--edge-soft); border-radius: 3px; color: var(--text-2); }
+.share-kind b { font-weight: 500; color: var(--text); }
+.share-kind span { font-size: 12px; line-height: 1.3; }
+.share-kind:hover:not(:disabled) { border-color: #4b5160; }
+.share-kind[aria-pressed='true'] { border-color: var(--copper-hi); background: var(--raised); }
+.seg.share-formats { padding: 0; }
+.share-formats button:nth-child(2) { border-left: 0; }
+.share-name { display: grid; gap: 3px; font-size: 13px; color: var(--text-2); }
+.share-name input { width: 100%; padding: 6px 8px; background: var(--bg); border: 1px solid var(--edge); border-radius: 3px; color: var(--text); }
+.share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.share-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; font-size: 12px; color: var(--text-2); }
+.share-links a { text-decoration: none; }
+.share-links span { flex: 1 1 200px; }
+.modal-body .share-status { margin: 8px 0 0; min-height: 1.45em; font-size: 13px; color: var(--ok); }
+@media (max-width: 760px) {
+  .share { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .share-preview { min-height: 0; padding: 4px; }
+  .share-preview canvas { max-height: 38vh; }
+  .share-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .share-kind span { display: none; }
+  .share-side { grid-column: auto; grid-row: auto; }
+}
+
 /* hidden developer mode (seven taps on the logo): a tag over the logo that takes no room in the bar */
 .brand { position: relative; -webkit-tap-highlight-color: transparent; user-select: none; }
 .dev-tag {

@@ -32,11 +32,15 @@ const ICONS = {
   open: ['...####', '.....##', '....#.#', '...#..#', '..#....', '.#.....', '#......'],
   pause: ['.......', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.......'],
   play: ['.#.....', '.##....', '.###...', '.####..', '.###...', '.##....', '.#.....'],
+  share: ['...#...', '..###..', '.#.#.#.', '...#...', '#..#..#', '#.....#', '#######'],
   probe: ['##...##', '##.#.##', '.#####.', '..###..', '.#####.', '##.#.##', '##...##'],
   pin: ['..###..', '..###..', '..###..', '.#####.', '...#...', '...#...', '...#...'],
 } as const;
 
 export type IconName = keyof typeof ICONS;
+
+/** The pixels of an icon, for canvases. */
+export const iconRows = (name: IconName): readonly string[] => ICONS[name];
 
 const paths = new Map<IconName, string>();
 function pathOf(name: IconName): string {

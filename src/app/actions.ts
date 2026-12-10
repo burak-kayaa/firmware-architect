@@ -8,6 +8,7 @@ import { clearSave, deserialize, exportSave, importSave, saveToStorage, serializ
 import { abortMini, finishMini, miniContext, miniPlayable, miniSeed, prepPicks, sendPreps, startMini } from '../core/game/control.ts';
 import type { CinemaPart } from '../render/launch.ts';
 import type { MiniId, PrepId } from '../core/content/minigames.ts';
+import { CARD_KINDS, FORMATS, NAME_MAX, type CardFormat, type CardKind } from '../share/model.ts';
 import { Lesson } from '../core/minigames/lesson.ts';
 import { createGame } from '../core/minigames/index.ts';
 import { newGame, type GameState, type Settings, type Speed } from '../core/game/state.ts';
@@ -74,6 +75,8 @@ const MINI_RESULT_S = 6;
 
 /** Minigames whose lesson the player has seen, on this device. */
 export const LESSONS_KEY = 'firmware-architect/lessons';
+export const SHARE_KEY = 'firmware-architect/share';
+export interface SharePrefs { kind: CardKind; format: CardFormat; name: string }
 export const PEEK_KEY = 'firmware-architect/peek';
 
 export const saveErrorText = (e: SaveError): string => t.saveErrors[e];
@@ -133,6 +136,22 @@ export class Actions {
     applyLanguage(l);
     saveLanguage(this.kv, l);
     this.store.notify();
+  }
+
+  /** The last choices of the share dialog (device preference). */
+  sharePrefs(): SharePrefs {
+    const out: SharePrefs = { kind: 'showcase', format: 'wide', name: '' };
+    try {
+      const raw = JSON.parse(this.kv.getItem(SHARE_KEY) ?? '{}') as Record<string, unknown>;
+      if (CARD_KINDS.includes(raw.kind as CardKind)) out.kind = raw.kind as CardKind;
+      if (typeof raw.format === 'string' && Object.hasOwn(FORMATS, raw.format)) out.format = raw.format as CardFormat;
+      if (typeof raw.name === 'string') out.name = raw.name.slice(0, NAME_MAX);
+    } catch { /* the defaults do */ }
+    return out;
+  }
+
+  saveSharePrefs(p: SharePrefs): void {
+    try { this.kv.setItem(SHARE_KEY, JSON.stringify(p)); } catch { /* ignore */ }
   }
 
   /** Narrow screens: keep the board visible above the store (device preference). */

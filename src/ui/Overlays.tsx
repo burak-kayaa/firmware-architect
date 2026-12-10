@@ -203,9 +203,9 @@ export function Ending() {
   const days = Math.floor(k * 41);
   const au = Math.min(160, 1 + k * 3.2);
   const era = Math.max(...Object.keys(s.stats.eraReachedAt).map(Number));
-  const close = (next: boolean) => {
+  const close = (next: 'generation' | 'share' | null) => {
     store.actions.showEnding(false);
-    store.setUi(next ? { modal: { kind: 'generation' } } : { benchView: 'probe' });
+    store.setUi(next === 'generation' ? { modal: { kind: next } } : next === 'share' ? { benchView: 'probe', modal: { kind: next, card: 'mission' } } : { benchView: 'probe' });
   };
   const rows: [string, string][] = [
     [T.endRows.eras, `${era} · ${t.eras[era]}`],
@@ -235,8 +235,9 @@ export function Ending() {
           <dl class="report">{rows.map(([a, b]) => <Fragment key={a}><dt>{a}</dt><dd class="num">{b}</dd></Fragment>)}</dl>
           <p class="muted">{T.endTo}</p>
           <div class="ending-actions">
-            <button class="btn btn-primary" onClick={() => close(true)}>{T.endNext}</button>
-            <button class="btn" onClick={() => close(false)}>{T.endStay}</button>
+            <button class="btn btn-primary" onClick={() => close('generation')}>{T.endNext}</button>
+            <button class="btn" onClick={() => close('share')}><Icon name="share" size={12} /> {t.share.result}</button>
+            <button class="btn" onClick={() => close(null)}>{T.endStay}</button>
           </div>
         </div>
         {k <= 13 && <button class="btn btn-quiet btn-small ending-skip" onClick={() => setSkipped(true)}>{t.mission.endSkip}</button>}

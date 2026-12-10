@@ -62,6 +62,9 @@ export function TopBar() {
           <button key={k} aria-pressed={!paused && (locked ? k === 1 : s.settings.speed === k)} class={(paused || locked) && s.settings.speed === k && !(locked && k === 1) ? 'is-held' : ''} onClick={() => store.actions.setSpeed(k)} title={t.top.speedTitle(k)}>×{k}</button>
         ))}
       </div>
+      <button class="icon-btn" onClick={() => open({ kind: 'share' })} title={t.share.open} aria-label={t.share.open}>
+        <Icon name="share" />
+      </button>
       <button class="icon-btn" onClick={() => open({ kind: 'achievements' })} title={t.top.achievementsTitle(newAchievements)} aria-label={t.top.achievements}>
         <Icon name="trophy" />
       </button>

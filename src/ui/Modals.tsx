@@ -20,6 +20,7 @@ import { clock, n, rate } from './helpers.ts';
 import { t } from '../i18n/index.ts';
 import { LanguagePicker } from './LanguagePicker.tsx';
 import { DevPanel } from './DevPanel.tsx';
+import { Share } from './Share.tsx';
 
 export function Modals() {
   const store = useGame();
@@ -38,6 +39,7 @@ export function Modals() {
     case 'confirm-spare': return <ConfirmSpare />;
     case 'mission-offer': return <MissionOffer />;
     case 'dev': return <DevPanel />;
+    case 'share': return <Share card={m.card} />;
   }
 }
 

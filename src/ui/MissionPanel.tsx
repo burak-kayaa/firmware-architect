@@ -353,6 +353,7 @@ function Done() {
       </ul>
       <div class="ms-done-actions">
         <button class="btn btn-primary" onClick={() => store.actions.showEnding(true)}>{T.viewEnding}</button>
+        <button class="btn" onClick={() => store.setUi({ modal: { kind: 'share', card: 'mission' } })}><Icon name="share" size={12} /> {t.share.result}</button>
         <button class="btn" onClick={() => store.setUi({ modal: { kind: 'generation' } })}>{T.endNext}</button>
       </div>
     </div>

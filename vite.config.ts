@@ -20,7 +20,7 @@ function walk(dir: string, base = dir): string[] {
  * Writes dist/sw.js after the build. It precaches every emitted file under a cache name derived from
  * their contents, so a new deploy installs a new cache and drops the old one. Requests are served
  * cache-first (asset names are content-hashed); navigations get the cached index.html, so the game
- * starts offline. `.woff` files are skipped: every browser that runs service workers uses `.woff2`.
+ * starts offline. The link preview (`og.png`) is for other sites, and `.woff` files are skipped: every browser that runs service workers uses `.woff2`.
  */
 function serviceWorker(): Plugin {
   let config: ResolvedConfig;
@@ -30,7 +30,7 @@ function serviceWorker(): Plugin {
     configResolved(c) { config = c; },
     closeBundle() {
       const out = resolve(config.root, config.build.outDir);
-      const files = walk(out).filter((f) => f !== 'sw.js' && !f.endsWith('.woff') && !f.endsWith('.map')).sort();
+      const files = walk(out).filter((f) => f !== 'sw.js' && f !== 'og.png' && !f.endsWith('.woff') && !f.endsWith('.map')).sort();
       const hash = createHash('sha256');
       for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
       const version = hash.digest('hex').slice(0, 12);

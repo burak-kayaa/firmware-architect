@@ -12,6 +12,7 @@ import type { GameLoop } from './loop.ts';
 import type { Feedback } from './feedback.ts';
 import type { MiniId, PrepId } from '../core/content/minigames.ts';
 import type { CinemaPart } from '../render/launch.ts';
+import type { CardKind } from '../share/model.ts';
 import type { Lesson } from '../core/minigames/lesson.ts';
 import type { AnyGame } from '../core/minigames/index.ts';
 
@@ -27,7 +28,8 @@ export type Modal =
   | { kind: 'confirm-launch' }
   | { kind: 'confirm-spare' }
   | { kind: 'mission-offer' }
-  | { kind: 'dev' };
+  | { kind: 'dev' }
+  | { kind: 'share'; card?: CardKind };
 
 export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 'unlock' | 'info' | 'warning' | 'event'; title: string; text?: string; until: number }
 
