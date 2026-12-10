@@ -3,12 +3,13 @@
 // Everything here is pure on the game state; the UI wiring lives in src/app/actions.ts.
 
 import { RESEARCH } from '../content/research.ts';
-import { INTEGRITY_MAX, MISSION_ERA, MISSION_UPGRADES, WAVES } from '../content/mission.ts';
-import { MINIS } from '../content/minigames.ts';
+import { CRUISE_S, INTEGRITY_MAX, MISSION_ERA, MISSION_UPGRADES, WAVES } from '../content/mission.ts';
+import { MINIS, PREPS } from '../content/minigames.ts';
 import { log } from '../../i18n/log.ts';
 import { advance } from './advance.ts';
 import { completeResearch, researchAvailable, snapshotOf, statsOf, updateDiscovery } from './engine.ts';
-import { acceptMission, inFlight, launch } from './mission.ts';
+import { prepPicks } from './control.ts';
+import { acceptMission, inFlight, launch, missionBoundaries, resumeFromSafe } from './mission.ts';
 import { newGame, type GameState } from './state.ts';
 
 export const DEV_KEY = 'firmware-architect/dev';
@@ -130,6 +131,35 @@ export function devPhase(state: GameState, wave: number): boolean {
   const def = MINIS.find((d) => d.phase === (wave < 0 ? 'cruise' : WAVES[wave].id));
   if (def) m.stars = Object.fromEntries(Object.entries(m.stars).filter(([id]) => id !== def.id));
   if (wave >= 0) log(state, 'event', { k: 'wave', wave });
+  return true;
+}
+
+/**
+ * Pass the current flight phase at once, out of safe mode too; after the last one the mission is finished and graded.
+ * The skipped seconds count for nothing: the grade comes from what was really flown (all of it if nothing was).
+ * `stars`: with three stars in the phase's minigame.
+ */
+export function devPass(state: GameState, stars: boolean): boolean {
+  const m = state.mission;
+  if (!m || !inFlight(m)) return false;
+  if (m.phase === 'safe') resumeFromSafe(state);
+  const wave = m.phase === 'cruise' ? -1 : Math.max(0, m.wave);
+  if (stars) {
+    const def = MINIS.find((d) => d.phase === (wave < 0 ? 'cruise' : WAVES[wave].id));
+    if (def) m.stars = { ...m.stars, [def.id]: 3 };
+    if (def?.id === 'prep') m.prep = PREPS.map((p) => p.id).slice(0, prepPicks(state));
+  }
+  m.playing = null;
+  m.events = [];
+  if (wave < 0) m.t = CRUISE_S; else m.stormT = WAVES[wave].end;
+  missionBoundaries(state);
+  return true;
+}
+
+/** Pass every phase that is left. */
+export function devFinish(state: GameState): boolean {
+  if (!inFlight(state.mission)) return false;
+  for (let i = 0; i <= WAVES.length && inFlight(state.mission); i++) devPass(state, false);
   return true;
 }
 

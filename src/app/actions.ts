@@ -8,6 +8,7 @@ import { clearSave, deserialize, exportSave, importSave, saveToStorage, serializ
 import { abortMini, finishMini, miniContext, miniPlayable, miniSeed, prepPicks, sendPreps, startMini } from '../core/game/control.ts';
 import type { CinemaPart } from '../render/launch.ts';
 import type { MiniId, PrepId } from '../core/content/minigames.ts';
+import { Lesson } from '../core/minigames/lesson.ts';
 import { createGame } from '../core/minigames/index.ts';
 import { newGame, type GameState, type Settings, type Speed } from '../core/game/state.ts';
 import { UPGRADE_BY_ID } from '../core/content/upgrades.ts';
@@ -19,10 +20,11 @@ import { t, type Lang } from '../i18n/index.ts';
 import { log } from '../i18n/log.ts';
 import { applyLanguage, saveLanguage } from './language.ts';
 import {
-  acceptMission, buildSpare, buyMissionUpgrade, flightLevels, launch, resumeFromSafe, sendFix, setConfig, type MissionBuyError,
+  acceptMission, buildSpare, buyMissionUpgrade, flightLevels, inFlight, launch, resumeFromSafe, sendFix, setConfig, type MissionBuyError,
 } from '../core/game/mission.ts';
 import { MISSION_UPGRADE_BY_ID } from '../core/content/mission.ts';
-import { devLaunch, devPhase,
+import {
+  devFinish, devLaunch, devPass, devPhase,
   DEV_KEEP_KEY, DEV_KEY, TapCounter, finishActiveResearch, finishEraResearch, grantIncome, grantPoints, stageState, warp,
 } from '../core/game/dev.ts';
 import { DEV_STAGES } from '../core/content/dev-stages.ts';
@@ -70,6 +72,8 @@ export const miniKey = (s: GameState, id: MiniId): string => `${s.prestige.gener
 const MINI_READY_S = 3;
 const MINI_RESULT_S = 6;
 
+/** Minigames whose lesson the player has seen, on this device. */
+export const LESSONS_KEY = 'firmware-architect/lessons';
 export const PEEK_KEY = 'firmware-architect/peek';
 
 export const saveErrorText = (e: SaveError): string => t.saveErrors[e];
@@ -339,17 +343,34 @@ export class Actions {
   }
 
   // ---- Mission Control (the minigames of the final mission) ----
-  startMini(id: MiniId): void {
+  /** `lesson`: show how to play first (by itself only the first time on this device). */
+  startMini(id: MiniId, lesson = !this.lessonSeen(id)): void {
     this.audio.unlock();
     if (this.s.settings.paused) this.setPaused(false);
     if (!startMini(this.s, id)) return;
+    const ctx = miniContext(this.s);
     this.store.mini = {
-      id, game: id === 'prep' ? null : createGame(id, miniSeed(this.s), miniContext(this.s)),
+      id, game: id === 'prep' ? null : createGame(id, miniSeed(this.s), ctx), lesson: id !== 'prep' && lesson ? new Lesson(id, ctx) : null,
       ready: id === 'prep' ? 0 : MINI_READY_S, result: null, repaired: 0, resultLeft: 0, picks: [],
     };
     this.audio.play('unlock');
     this.store.setUi({ benchView: 'probe', mobileTab: 'board', hover: null });
   }
+
+  /** From the lesson into the game. */
+  beginMini(): void {
+    const m = this.store.mini;
+    if (!m?.lesson) return;
+    m.lesson = null;
+    try { this.kv.setItem(LESSONS_KEY, [...new Set([...this.lessons(), m.id])].join(',')); } catch { /* shown again next time */ }
+    this.audio.play('click');
+    this.store.notify();
+  }
+
+  private lessons(): string[] {
+    try { return (this.kv.getItem(LESSONS_KEY) ?? '').split(',').filter(Boolean); } catch { return []; }
+  }
+  lessonSeen(id: MiniId): boolean { return this.lessons().includes(id); }
 
   skipMini(): void {
     const def = miniPlayable(this.s);
@@ -409,6 +430,7 @@ export class Actions {
       return;
     }
     if (!m.game) return;
+    if (m.lesson) { m.lesson.advance(dt); return; }
     if (m.ready > 0) {
       const before = Math.ceil(m.ready);
       m.ready -= dt;
@@ -459,13 +481,16 @@ export class Actions {
   devStage(id: string, mission = false, label = id): void {
     const stage = DEV_STAGES.find((x) => x.id === id);
     if (!stage) return;
-    if (!this.store.ui.devKept) {
-      try { this.kv.setItem(DEV_KEEP_KEY, serialize(this.s)); } catch { /* storage full: jump anyway */ }
-    }
+    this.devKeep();
     this.replaceState(stageState(this.s, stage, Date.now(), mission));
     this.store.setUi({ modal: null, devKept: this.hasKept(), storeTab: mission ? 'mission' : 'upgrades', lastInstall: null, hover: null });
     this.audio.play('era');
     this.store.toast({ kind: 'info', title: t.dev.jumped(label) });
+  }
+
+  private devKeep(): void {
+    if (this.hasKept()) return;
+    try { this.kv.setItem(DEV_KEEP_KEY, serialize(this.s)); } catch { /* storage full: go on anyway */ }
   }
 
   /** A finished system with the probe just launched. */
@@ -477,12 +502,19 @@ export class Actions {
     this.save();
   }
 
-  devPhase(wave: number): void {
-    if (!devPhase(this.s, wave)) return;
+  devPhase(wave: number): void { this.devFly(() => devPhase(this.s, wave)); }
+  /** Pass the flight phase on screen (and its minigame), or all that are left. */
+  devPass(stars: boolean): void { this.devFly(() => devPass(this.s, stars)); }
+  devFinish(): void { this.devFly(() => devFinish(this.s)); }
+
+  private devFly(move: () => boolean): void {
+    if (!inFlight(this.s.mission)) return;
+    this.devKeep();                         // a real flight must not be spent on a try
+    if (!move()) return;
     this.store.mini = null;
     this.store.unfoldNext = false;
     this.save();
-    this.store.setUi({ modal: null, benchView: 'probe', mobileTab: 'board', miniSkipped: null, cinema: null });
+    this.store.setUi({ modal: null, devKept: this.hasKept(), benchView: 'probe', mobileTab: 'board', miniSkipped: null, cinema: null });
   }
 
   /** Back to the game that was kept aside before the first jump. */

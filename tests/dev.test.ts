@@ -3,10 +3,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { DEV_STAGES } from '../src/core/content/dev-stages.ts';
+import { MAX_STARS, starTotal } from '../src/core/content/minigames.ts';
+import { WAVES } from '../src/core/content/mission.ts';
 import { RESEARCH, RESEARCH_BY_ID } from '../src/core/content/research.ts';
 import { UPGRADE_BY_ID } from '../src/core/content/upgrades.ts';
 import {
-  DEV_TAPS, DEV_TAP_WINDOW_MS, TapCounter, finishActiveResearch, finishEraResearch, grantIncome, grantPoints, stageState, warp,
+  DEV_TAPS, DEV_TAP_WINDOW_MS, TapCounter, devFinish, devLaunch, devPass, finishActiveResearch, finishEraResearch, grantIncome, grantPoints, stageState, warp,
 } from '../src/core/game/dev.ts';
 import { snapshotOf, statsOf } from '../src/core/game/engine.ts';
 import { deserialize, serialize } from '../src/core/game/save.ts';
@@ -70,6 +72,49 @@ describe('developer stages', () => {
     const done = DEV_STAGES.find((x) => x.kind === 'complete')!;
     expect(stageState(player(), done, T0, true).mission?.phase).toBe('prep');
     expect(stageState(player(), done, T0).mission).toBeNull();
+  });
+});
+
+describe('passing the flight', () => {
+  const flying = () => {
+    const s = stageState(player(), DEV_STAGES.find((x) => x.kind === 'complete')!, T0, true);
+    expect(devLaunch(s, false)).toBe(true);
+    return s;
+  };
+
+  it('goes phase by phase to the end of the mission', () => {
+    const s = flying();
+    const seen: string[] = [];
+    while (s.mission!.phase !== 'done' && seen.length < 20) {
+      seen.push(s.mission!.phase === 'cruise' ? 'cruise' : WAVES[s.mission!.wave].id);
+      expect(devPass(s, false)).toBe(true);
+    }
+    expect(seen).toEqual(['cruise', ...WAVES.map((w) => w.id)]);
+    expect(s.mission!.grade).toBe('S');
+    expect(devPass(s, false)).toBe(false);
+  });
+
+  it('with every star reaches S+, in safe mode it goes on from there', () => {
+    const s = flying();
+    for (let i = 0; i < 7; i++) devPass(s, true);
+    expect(s.mission).toMatchObject({ phase: 'done', grade: 'S+' });
+    expect(starTotal(s.mission!.stars)).toBe(MAX_STARS);
+
+    const safe = flying();
+    devPass(safe, false);
+    devPass(safe, false);
+    Object.assign(safe.mission!, { phase: 'safe', integrity: 0, safeModes: 1, t: 0 });
+    devPass(safe, false);
+    expect(safe.mission).toMatchObject({ phase: 'storm', wave: 2 });
+  });
+
+  it('finishes everything that is left at once, and nothing before the launch', () => {
+    const s = flying();
+    expect(devFinish(s)).toBe(true);
+    expect(s.mission!.phase).toBe('done');
+    const ground = stageState(player(), DEV_STAGES.find((x) => x.kind === 'complete')!, T0, true);
+    expect(devFinish(ground)).toBe(false);
+    expect(ground.mission!.phase).toBe('prep');
   });
 });
 

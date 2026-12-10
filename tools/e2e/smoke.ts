@@ -217,6 +217,20 @@ await step('pause freezes the game and resume continues it', async () => {
   await page.locator('.paused-overlay').waitFor({ state: 'detached' });
 });
 
+await step('the music of a loaded game starts with the first click, wherever it lands', async () => {
+  const st = loadFixture();
+  st.settings.music = true;
+  const p = await openWithSave(browser, server.url, serialize(st), { width: 1440, height: 900 });
+  await p.evaluate(() => {
+    const w = window as unknown as { AudioContext: typeof AudioContext; made: AudioContext[] };
+    w.made = [];
+    w.AudioContext = class extends w.AudioContext { constructor() { super(); w.made.push(this); } };
+  });
+  await p.mouse.click(5, 450);             // the bare background
+  await p.waitForFunction(() => (window as unknown as { made: AudioContext[] }).made.some((c) => c.state === 'running'));
+  await p.context().close();
+});
+
 await step('settings export the save as a code', async () => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Export or import' }).click();
@@ -316,6 +330,15 @@ await step('final mission: prepare, launch and watch the probe', async () => {
   await p.locator('.mini-card').getByRole('button', { name: 'Not now' }).click();
   await p.locator('.mini-card').waitFor({ state: 'detached' });
   await p.locator('.mini-bar').getByRole('button', { name: /Take over/ }).click();
+  // the first time, a demonstration plays first and the game waits for the player
+  const lesson = p.locator('.mini-lesson');
+  await lesson.waitFor();
+  assert(await p.locator('.lesson-steps li').count() === 3, 'the steps of the demonstration are missing');
+  const waiting = await credits(p);
+  await p.locator('.lesson-steps li:nth-child(2).is-on').waitFor({ timeout: 15000 });
+  assert((await credits(p)) === waiting, 'the game ran on behind the demonstration');
+  await lesson.getByRole('button', { name: /start/ }).click();
+  await lesson.waitFor({ state: 'detached' });
   await p.locator('.mini-pads').waitFor();
   const before = await credits(p);
   for (let i = 0; i < 3; i++) { await p.waitForTimeout(3600); await p.keyboard.press('Space'); }
@@ -326,6 +349,14 @@ await step('final mission: prepare, launch and watch the probe', async () => {
   await result.getByRole('button', { name: 'Continue' }).click();
   assert(await p.locator('.ms-stars li').count() === 7, 'mission control list missing');
   assert(await p.locator('.storm-hud').isVisible(), 'flight did not go on after the minigame');
+  // the developer mode passes the rest of the flight, phase by phase and then all at once
+  assert(await p.locator('.dev-flight').count() === 0, 'pass buttons without the developer mode');
+  for (let i = 0; i < 7; i++) await p.locator('.brand').click();
+  const pass = p.locator('.dev-flight');
+  await pass.getByRole('button', { name: 'Pass this phase' }).click();
+  await p.locator('.storm-hud-wave', { hasText: 'Alert' }).waitFor();
+  await pass.getByRole('button', { name: 'Finish the mission' }).click();
+  await p.locator('.ending').waitFor();
   await p.context().close();
 });
 

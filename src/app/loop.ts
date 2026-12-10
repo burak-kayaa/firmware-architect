@@ -65,7 +65,7 @@ export class GameLoop {
       if (gap > AWAY_THRESHOLD_MS) {           // the machine slept or the tab was frozen
         this.actions.away(this.lastWall, wall);
         dt = 0;
-      } else if (dt > 0 && !(this.store.ui.cinema && !this.store.ui.cinema.out)) {   // the launch sequence holds the clock
+      } else if (dt > 0 && !this.held()) {
         tick(s, Math.min(dt, AWAY_THRESHOLD_MS / 1000));
       }
     }
@@ -83,6 +83,12 @@ export class GameLoop {
     this.raf = requestAnimationFrame(this.frame);
   };
 
+  /** The launch sequence and the lesson before a minigame hold the clock (a lesson only while it can be seen). */
+  private held(): boolean {
+    const { ui, mini, sceneOn } = this.store;
+    return (ui.cinema !== null && !ui.cinema.out) || (sceneOn && (mini?.lesson ?? null) !== null);
+  }
+
   private visibility(): void {
     if (document.visibilityState === 'hidden') {
       this.actions.save();
@@ -91,7 +97,7 @@ export class GameLoop {
     }
     const wall = Date.now();
     if (this.store.state.started && wall - this.lastWall > AWAY_THRESHOLD_MS) this.actions.away(this.lastWall, wall);
-    else if (this.store.state.started) tick(this.store.state, Math.max(0, (wall - this.lastWall) / 1000));
+    else if (this.store.state.started && !this.held()) tick(this.store.state, Math.max(0, (wall - this.lastWall) / 1000));
     this.last = performance.now();
     this.lastWall = wall;
     if (this.running) this.raf = requestAnimationFrame(this.frame);

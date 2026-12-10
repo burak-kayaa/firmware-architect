@@ -54,6 +54,9 @@ görüntüleriyle kontrol edildi.
 Görev Kontrol (2026-12-10): `npm run check` baştan sona geçti (13 dosya, 174 test; minigame zorluk kontrolleri; e2e'de
 bir minigame'in reddedilmesi, oynanması ve uçuşun sürmesi). Yedi görev 1440×900 ve 390 px'te ekran görüntüsüyle incelendi.
 
+Örnek oynanışlar ve müzik düzeltmesi (2026-12-11): `npm run check` baştan sona geçti (13 dosya, 180 test; e2e'de gösterinin
+adımları, oyun saatinin durması ve müziğin ilk tıklamayla başlaması). Altı gösteri EN/TR, 1440×900 ve 390 px'te incelendi.
+
 ## Doğrulanmayanlar (dürüst durum)
 
 - **Oyuncu testi yok.** Eğlence, anlaşılırlık ve gömülü sistem uzmanlarının görüşü ölçülmedi. Pacing sayıları botlardan geliyor.
@@ -90,3 +93,4 @@ bir minigame'in reddedilmesi, oynanması ve uçuşun sürmesi). Yedi görev 1440
 | 2026-12-09 | Son görev "Final Mission: Carrington": tasarım dokümanı, çekirdek, denge botları, arayüz, sonda sahnesi, final ekranı, EN/TR metinler, testler ve dokümanlar (D-048…D-056). |
 | 2026-12-10 | Görev Kontrol: son görevin her evresine isteğe bağlı minigame, yıldız ödülleri ve S+ notu (D-060). |
 | 2026-12-10 | Fırlatma sahnesi; Gecikmeli kumanda yıldızları sondayı soğutuyor, S+ her donanımla ulaşılabilir (D-061). |
+| 2026-12-11 | Geliştirici modunda uçuş evrelerini geçme (D-063). Her minigame'in önüne örnek oynanış, daha kısa yönergeler (D-062). Ayarlarda açık olan müzik artık ilk tıklama ya da tuşla başlıyor. |

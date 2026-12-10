@@ -12,6 +12,7 @@ import type { GameLoop } from './loop.ts';
 import type { Feedback } from './feedback.ts';
 import type { MiniId, PrepId } from '../core/content/minigames.ts';
 import type { CinemaPart } from '../render/launch.ts';
+import type { Lesson } from '../core/minigames/lesson.ts';
 import type { AnyGame } from '../core/minigames/index.ts';
 
 export type Modal =
@@ -34,6 +35,7 @@ export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 
 export interface MiniSession {
   id: MiniId;
   game: AnyGame | null;            // null: the preparations, a plain choice
+  lesson: Lesson | null;           // how to play, until the player starts; the game clock waits
   ready: number;                   // seconds until it starts
   result: number | null;           // stars, once it is over
   repaired: number;                // Mission Integrity the result gave back
@@ -82,6 +84,7 @@ export class GameStore {
   state: GameState;
   ui: UiState = defaultUi();
   mini: MiniSession | null = null;
+  sceneOn = false;                 // the probe scene is on screen (not behind another tab)
   unfoldNext = false;              // the Launch minigame interrupted the launch sequence: its second part follows
   // wired up in main.tsx
   actions!: Actions;

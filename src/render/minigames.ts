@@ -6,6 +6,7 @@ import { Ascent, BURNS, CARDS, FIELD, type Pt2 } from '../core/minigames/ascent.
 import { Attitude, CENTER, HEADING, HOT_HALF } from '../core/minigames/attitude.ts';
 import { Bits, CELL, COLS, GRID, ROWS } from '../core/minigames/bits.ts';
 import type { AnyGame } from '../core/minigames/index.ts';
+import type { Lesson } from '../core/minigames/lesson.ts';
 import { HISTORY, RAILS, Rails } from '../core/minigames/rails.ts';
 import { COMMANDS, PALETTE, PROGRAM_Y, ROW_H, ROW_Y, RUN_BOX, STEP_S, Sequence, coverage, slotBox } from '../core/minigames/sequence.ts';
 import { Signal, WATERFALL } from '../core/minigames/signal.ts';
@@ -51,6 +52,42 @@ export function drawReady(c: Ctx, left: number): void {
   c.scale(6, 6);
   drawText(c, s, 0, 0, P.warn);
   c.restore();
+}
+
+const HAND = [
+  '...##......', '..#oo#.....', '..#oo#.....', '..#oo#.....', '..#oo###...', '..#oo#oo##.', '###oo#oo#o#', '#oooooooo##',
+  '.#oooooooo#', '.#oooooooo#', '..#oooooo#.', '..#oooooo#.', '...######..',
+];
+let shade: HTMLCanvasElement | null = null;
+
+/** The demonstration: the game, everything but the things to look at in the shade, and the hand that plays. */
+export function drawLesson(c: Ctx, l: Lesson, v: MiniView): void {
+  drawGame(c, l.game, v);
+  if (l.rings.length) {
+    if (!shade) { shade = document.createElement('canvas'); shade.width = W; shade.height = H; }
+    const s = shade.getContext('2d')!;
+    s.clearRect(0, 0, W, H);
+    R(s, 0, 0, W, H, '#04060b');
+    for (const b of l.rings) s.clearRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
+    c.globalAlpha = 0.55;
+    c.drawImage(shade, 0, 0);
+    c.globalAlpha = 1;
+    const out = v.reduced ? 1 : 1 + Math.floor((Math.sin(v.time * 5) + 1) * 1);
+    for (const b of l.rings) frame(c, Math.round(b.x) - out, Math.round(b.y) - out, Math.round(b.w) + out * 2, Math.round(b.h) + out * 2, '#ffffff');
+  }
+  const h = l.hand;
+  if (!h.on) return;
+  const x = Math.round(h.x), y = Math.round(h.y);
+  if (h.held || h.tap > 0) {
+    const r = h.held ? 7 : 4 + (0.4 - h.tap) * 22;
+    c.globalAlpha = h.held ? 0.5 : h.tap / 0.4;
+    for (let a = 0; a < 40; a++) R(c, x + Math.cos(a * 0.157) * r, y + Math.sin(a * 0.157) * r, 1, 1, '#ffffff');
+    c.globalAlpha = 0.35;
+    disk(c, x, y, 4, '#ffffff');
+    c.globalAlpha = 1;
+  }
+  const down = h.held || h.tap > 0.25 ? 1 : 0;
+  HAND.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') R(c, x - 3 + i, y + j + down, 1, 1, row[i] === '#' ? '#10141c' : '#ffffff'); });
 }
 
 export function drawGame(c: Ctx, g: AnyGame, v: MiniView): void {

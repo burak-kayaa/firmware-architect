@@ -569,7 +569,8 @@ Kurallar:
 
 Dosyalar: `src/core/content/minigames.ts` (tanımlar, eşikler), `src/core/minigames/` (oyunlar: saf, tohumlu, 60 Hz sabit
 adım), `src/core/game/control.ts` (görevle bağ), `src/render/minigames.ts` (çizim), `src/ui/Minigame.tsx` (arayüz).
-Zorluk: `npm run balance:minigames` ([BALANCING.md](BALANCING.md) §0.10). Deneme: geliştirici modunda "Son görev".
+Zorluk: `npm run balance:minigames` ([BALANCING.md](BALANCING.md) §0.10). Deneme: geliştirici modunda "Son görev"
+(evreye atlama; *Evreyi geç*, *3 yıldızla geç*, *Görevi bitir*).
 
 ### 14.1 Fırlatma sahnesi (D-061)
 
@@ -584,6 +585,21 @@ tezgâhtaki sonda görünümüne küçülür:
 
 Sahne boyunca oyun saati durur (×10 hızda yolculuk kaçmasın). Geç / Esc her an atlar. "Hareketi azalt" açıkken hiç
 oynamaz. Dosyalar: `src/render/launch.ts`, `src/render/rocket.ts`, `src/ui/Cinema.tsx`.
+
+### 14.2 Nasıl oynanır? (D-062)
+
+Bir minigame ilk kez açıldığında önce **örnek oynanış** gösterilir: gerçek oyun, sonda sahnesinde kendi kendine ve
+doğru biçimde oynanır. Bakılacak yer beyaz çerçeveyle belirir, gerisi kararır; bir el nereye basıldığını gösterir.
+Altında oyunun amacı, o an gösterilen adımı yanan üç kısa adım ve bir ipucu yazar. Gösteri (16–21 sn) oyuncu *Anladım,
+başla* (Space / Enter) diyene kadar döner; ardından her zamanki 3 saniyelik geri sayım gelir.
+
+- Gösteri ekrandayken oyun saati durur: fırtına ilerlemez, evrenin süresi kaçmaz.
+- Cihaz başına bir kez kendiliğinden gelir (`firmware-architect/lessons`); sonra teklif kartındaki ve tekrar çubuğundaki
+  *Nasıl oynanır?* ile açılır. 2 yıldızın altında biten oyunun sonuç kartı da ipucunu hatırlatır.
+- Gösteri, sondanın donanımına göre değişir (ör. bellek taraması varsa çift bit hatası).
+
+Dosyalar: `src/core/minigames/lesson.ts` (senaryolar: saf, deterministik), `drawLesson` (`src/render/minigames.ts`),
+`LessonBar` (`src/ui/Minigame.tsx`), metinler `t.mission.control.lessons`.
 
 ---
 

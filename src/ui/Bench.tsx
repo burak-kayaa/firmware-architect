@@ -19,7 +19,8 @@ import {
 } from '../core/game/mission.ts';
 import { CRUISE_S, FLIGHT_EVENT_BY_ID, INTEGRITY_MAX, SAFE_S, STORM_S, STRIKES, WAVES } from '../core/content/mission.ts';
 import type { MissionState } from '../core/game/state.ts';
-import { drawGame, drawReady } from '../render/minigames.ts';
+import { drawGame, drawLesson, drawReady } from '../render/minigames.ts';
+import { DevFlightBar } from './DevPanel.tsx';
 import { MiniBar, MiniOverlay } from './Minigame.tsx';
 import { fmtPct } from '../core/format.ts';
 
@@ -45,6 +46,7 @@ export function Bench() {
         {inFlight(m) && <MiniBar />}
         {showProbe && (!store.mini?.game || !gameOn) && <StormHud />}
         {inFlight(m) && <MiniOverlay />}
+        <DevFlightBar />
         {m?.phase === 'safe' && <SafeMode />}
         {s.settings.paused && (
           <div class="paused-overlay" role="status">
@@ -119,24 +121,26 @@ function ProbeView() {
       r.draw(store.state, dt);
       const m = store.mini;
       if (!m?.game || m.result !== null) return;
+      if (m.lesson) { drawLesson(ctx, m.lesson, { time, reduced: store.state.settings.reducedMotion }); return; }
       drawGame(ctx, m.game, { time, reduced: store.state.settings.reducedMotion });
       if (m.ready > 0) drawReady(ctx, m.ready);
     };
     const stop = store.loop.onFrame((dt) => {
-      if (canvas.offsetParent === null) return;
+      store.sceneOn = canvas.offsetParent !== null;
+      if (!store.sceneOn) return;
       store.actions.miniFrame(dt);
       paint(dt);
     });
     paint(0);
-    return () => { stop(); off(); r.destroy(); };
+    return () => { store.sceneOn = false; stop(); off(); r.destroy(); };
   }, [store]);
   // Mission Control: the running game takes the pointer
-  const game = () => { const m = store.mini; return m?.game && m.result === null && m.ready <= 0 && !store.state.settings.paused ? m.game : null; };
+  const game = () => { const m = store.mini; return m?.game && !m.lesson && m.result === null && m.ready <= 0 && !store.state.settings.paused ? m.game : null; };
   const at = (e: PointerEvent): [number, number] => {
     const rect = ref.current!.getBoundingClientRect();
     return [((e.clientX - rect.left) * W) / rect.width, ((e.clientY - rect.top) * H) / rect.height];
   };
-  const playing = store.mini?.game && store.mini.result === null;
+  const playing = store.mini?.game && !store.mini.lesson && store.mini.result === null;
   return (
     <canvas ref={ref} class={`board-canvas ${playing ? 'is-playing' : ''}`} width={W} height={H} role="img"
       aria-label={playing ? t.mission.control.names[store.mini!.id] : t.mission.hud}

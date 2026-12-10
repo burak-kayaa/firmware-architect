@@ -132,6 +132,8 @@ button:disabled { cursor: default; }
 .dev-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .dev-btns .btn, .dev-gap { min-width: 84px; }
 .dev-phases { margin-top: 6px; }
+.dev-flight { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border: 1px dashed var(--warn); border-radius: var(--radius); background: rgb(10 12 16 / 0.72); }
+.dev-flight-tag { color: var(--warn); font-family: var(--font-num); font-size: 11px; letter-spacing: 0.08em; }
 
 /* ---------------------------------------------------------------- buttons */
 .btn {
@@ -752,6 +754,16 @@ button:disabled { cursor: default; }
 .mini-how { flex: 1; color: var(--text-2); }
 .mini-health { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .mini-health .bar { width: 90px; }
+/* the lesson before a minigame: three steps under the demonstration */
+.mini-goal { flex: 1; font-size: 14px; }
+.lesson-steps { margin: 0; padding: 0; list-style: none; counter-reset: lesson; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lesson-steps li { counter-increment: lesson; padding: 8px 10px 10px; border-radius: 3px; border: 1px solid var(--edge-soft); color: var(--text-2); line-height: 1.45; transition: color 0.2s, border-color 0.2s, background 0.2s; }
+.lesson-steps li::before { content: counter(lesson); display: block; font-family: var(--font-num); font-size: 15px; color: inherit; }
+.lesson-steps li.is-on { color: var(--text); border-color: var(--copper-hi); background: var(--raised); }
+.lesson-steps li.is-on::before { color: var(--copper-hi); }
+.lesson-tip { margin: 0; color: var(--text-2); }
+.mini-lesson .mini-actions { justify-content: flex-start; align-items: center; }
+@media (max-width: 480px) { .lesson-steps { grid-template-columns: minmax(0, 1fr); gap: 4px; } .lesson-steps li { padding: 6px 10px; display: flex; gap: 10px; } .mini-lesson .mini-goal { order: 3; flex-basis: 100%; } }
 .mini-pads { display: flex; gap: 8px; justify-content: center; }
 .mini-pad { flex: 1; max-width: 220px; min-height: 44px; font-size: 16px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .stars { display: inline-flex; gap: 3px; color: #3a4150; }

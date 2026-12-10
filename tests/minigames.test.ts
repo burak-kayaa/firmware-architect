@@ -12,6 +12,7 @@ import { acceptMission, conditionsOf, flightEval, overheating, scienceRatio } fr
 import { deserialize, serialize } from '../src/core/game/save.ts';
 import type { GameState } from '../src/core/game/state.ts';
 import { createGame } from '../src/core/minigames/index.ts';
+import { LESSON_STEPS, Lesson } from '../src/core/minigames/lesson.ts';
 import { setLang, t } from '../src/i18n/index.ts';
 import { CAPTIONS, DEPLOY_S, SOUNDS, UP_S } from '../src/render/launch.ts';
 import { Sequence, coverage } from '../src/core/minigames/sequence.ts';
@@ -37,6 +38,57 @@ function ending(ratio: number, stars: number): GameState {
   for (const d of MINIS) { const k = Math.min(3, left); m.stars[d.id] = k; left -= k; }
   return s;
 }
+
+describe('how to play', () => {
+  /** One whole demonstration: the steps in order, the state just before it starts over, and the seconds it took. */
+  function watch(l: Lesson) {
+    const steps: number[] = [];
+    let t = 0, game = l.game;
+    for (; l.loops === 0 && t < 60; t += 1 / 60) {
+      game = l.game;
+      if (steps[steps.length - 1] !== l.step) steps.push(l.step);
+      l.advance(1 / 60);
+    }
+    return { steps, game, t };
+  }
+
+  it('walks through every step of every game, then starts over', () => {
+    for (const id of GAMES) for (const ctx of [BARE, MAXED]) {
+      const { steps, t: s } = watch(new Lesson(id, ctx));
+      expect(steps, id).toEqual(Array.from({ length: LESSON_STEPS }, (_, i) => i));
+      expect(s, id).toBeGreaterThan(10);
+      expect(s, id).toBeLessThan(25);
+    }
+  });
+
+  it('shows the game played right', () => {
+    for (const ctx of [BARE, MAXED]) {
+      const end = (id: (typeof GAMES)[number]) => watch(new Lesson(id, ctx)).game as unknown as Record<string, number> & { roundOk: boolean[]; burnPoints: number[] };
+      expect(end('ascent').burnPoints).toEqual([1, 1]);
+      expect(end('ascent').roundOk).toEqual([true]);
+      expect(end('bits')).toMatchObject({ fixed: 4, lost: 0, wrong: 0 });
+      expect(end('rails')).toMatchObject({ caught: 2, burned: 0, falseCuts: 0 });
+      expect(end('attitude').shutdowns).toBe(0);
+      expect(end('attitude').linked).toBeGreaterThan(6);
+      const cme = end('sequence');
+      expect(cme.stopped).toBe(cme.total);
+      expect(end('signal').locked).toBeGreaterThan(6);
+    }
+  });
+
+  it('is explained in both languages', () => {
+    const texts = (['en', 'tr'] as const).map((l) => {
+      setLang(l);
+      return GAMES.map((id) => t.mission.control.lessons[id]);
+    });
+    setLang('en');
+    for (const all of texts) for (const x of all) {
+      expect(x.steps).toHaveLength(LESSON_STEPS);
+      for (const line of [x.goal, x.tip, ...x.steps]) expect(line.length).toBeGreaterThan(10);
+    }
+    expect(texts[0][0].goal).not.toBe(texts[1][0].goal);
+  });
+});
 
 describe('the games', () => {
   it('do not depend on the frame rate', () => {

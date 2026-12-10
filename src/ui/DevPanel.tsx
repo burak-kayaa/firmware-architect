@@ -14,6 +14,27 @@ const M = 60, H = 3600;
 const short = (sec: number) => (sec >= H ? `${sec / H} ${t.units.h}` : `${sec / M} ${t.units.m}`);
 const ERAS = [...new Set(DEV_STAGES.filter((s) => s.kind !== 'complete').map((s) => s.era))];
 
+/** Pass the phases of the flight: in the panel and, while the developer mode is on, under the probe scene. */
+function PassButtons({ disabled = false }: { disabled?: boolean }) {
+  const a = useGame().actions;
+  const D = t.dev;
+  // not left focused: Space belongs to the next minigame
+  const on = (fn: () => void) => (e: MouseEvent) => { (e.currentTarget as HTMLElement).blur(); fn(); };
+  return (
+    <>
+      <button class="btn btn-small" disabled={disabled} onClick={on(() => a.devPass(false))}>{D.pass}</button>
+      <button class="btn btn-small" disabled={disabled} onClick={on(() => a.devPass(true))}>{D.passStars}</button>
+      <button class="btn btn-small" disabled={disabled} onClick={on(() => a.devFinish())}>{D.finishFlight}</button>
+    </>
+  );
+}
+
+export function DevFlightBar() {
+  const store = useGame();
+  if (!store.ui.devMode || !inFlight(store.state.mission)) return null;
+  return <div class="dev-flight" role="group" aria-label={t.dev.title}><span class="dev-flight-tag">{t.dev.badge}</span><PassButtons /></div>;
+}
+
 export function DevPanel() {
   const store = useGame();
   const a = store.actions;
@@ -68,6 +89,7 @@ export function DevPanel() {
           </button>
         ))}
       </div>
+      <div class="dev-btns dev-phases"><PassButtons disabled={!inFlight(store.state.mission)} /></div>
       <p class="field-help">{D.flightHelp}</p>
 
       <h3 class="section-title">{D.resources}</h3>

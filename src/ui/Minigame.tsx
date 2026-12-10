@@ -47,6 +47,7 @@ export function MiniOverlay() {
         <span class="mini-title">{C.names[session.id]}</span>
         <Stars k={k} />
         <span class="mini-text">{C.results[k]}{session.repaired > 0 ? ` ${C.repaired(session.repaired)}` : ''}{session.id === 'attitude' && k > 0 ? ` ${C.cooled(k * COOL_PER_STAR)}` : ''}</span>
+        {k < 2 && session.id !== 'prep' && <span class="mini-note">{C.lesson.tip(C.lessons[session.id].tip)}</span>}
         <button class="btn btn-small" onClick={() => store.actions.closeMini()}>{C.close}</button>
       </div>
     );
@@ -63,6 +64,7 @@ export function MiniOverlay() {
       <p class="mini-text">{C.story[def.id]}</p>
       <div class="mini-actions">
         <button class="btn btn-primary" onClick={() => store.actions.startMini(def.id)}><Icon name="play" size={12} /> {C.play}</button>
+        {def.id !== 'prep' && store.actions.lessonSeen(def.id) && <button class="btn btn-quiet" onClick={() => store.actions.startMini(def.id, true)}>{C.lesson.title}</button>}
         <button class="btn btn-quiet" onClick={() => store.actions.skipMini()}>{C.skip}</button>
       </div>
       <span class="mini-note">{C.optional(fmtDuration(now.left))}</span>
@@ -111,7 +113,7 @@ export function MiniBar() {
   const s = store.state;
   const session = store.mini;
   const C = t.mission.control;
-  const playing = session !== null && session.game !== null && session.result === null;
+  const playing = session !== null && session.game !== null && !session.lesson && session.result === null;
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -142,6 +144,7 @@ export function MiniBar() {
     };
   }, [store, playing, session?.id]);
 
+  if (session?.lesson && session.result === null) return <LessonBar />;
   if (!playing) {
     const def = session ? null : miniPlayable(s);
     const again = def && (s.mission!.stars[def.id] !== undefined || store.ui.miniSkipped === miniKey(s, def.id));
@@ -149,6 +152,7 @@ export function MiniBar() {
     return (
       <div class="mini-bar is-again">
         <span class="mini-kicker"><Icon name="probe" size={12} /> {C.title}</span>
+        {def.id !== 'prep' && store.actions.lessonSeen(def.id) && <button class="btn btn-quiet btn-small" onClick={() => store.actions.startMini(def.id, true)}>{C.lesson.title}</button>}
         <button class="btn btn-small" onClick={() => store.actions.startMini(def.id)}>
           <Icon name="play" size={11} /> {s.mission!.stars[def.id] !== undefined ? C.again(C.names[def.id]) : C.playNow(C.names[def.id])}
         </button>
@@ -182,6 +186,51 @@ export function MiniBar() {
       )}
       {notes(s, id).map((x) => <p key={x} class="mini-note">{x}</p>)}
       {s.mission!.phase === 'storm' && <MiniHealth />}
+    </div>
+  );
+}
+
+/** Under the demonstration on the canvas: the goal and the three steps it walks through. The game waits. */
+function LessonBar() {
+  const store = useGame();
+  const { id, lesson } = store.mini!;
+  const C = t.mission.control;
+  const L = C.lessons[id];
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (store.ui.modal || store.ui.cinema || store.state.settings.paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest('button, a, input, textarea, select')) return;
+      if (e.code === 'Space' || e.key === 'Enter') store.actions.beginMini();
+      else if (e.key === 'Escape') store.actions.quitMini();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', key, true);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    // the demonstration above belongs on screen too
+    const frame = ref.current?.closest('.board-frame');
+    if ((frame?.getBoundingClientRect().top ?? 0) < 0) window.scrollTo(0, 0);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [store]);
+  return (
+    <div class="mini-bar mini-lesson" ref={ref} role="region" aria-label={C.lesson.title}>
+      <div class="mini-bar-row">
+        <b class="mini-bar-name">{C.names[id]}</b>
+        <span class="mini-goal">{L.goal}</span>
+        <span class="mini-kicker">{C.lesson.demo}</span>
+      </div>
+      <ol class="lesson-steps">
+        {L.steps.map((x, i) => <li key={i} class={lesson!.step === i ? 'is-on' : ''} aria-current={lesson!.step === i ? 'step' : undefined}>{x}</li>)}
+      </ol>
+      <p class="lesson-tip">{C.lesson.tip(L.tip)}</p>
+      {notes(store.state, id).map((x) => <p key={x} class="mini-note">{x}</p>)}
+      <div class="mini-actions">
+        <button class="btn btn-primary" onClick={() => store.actions.beginMini()}><Icon name="play" size={12} /> {C.lesson.start}</button>
+        <button class="btn btn-quiet" onClick={() => store.actions.quitMini()}>{C.lesson.back}</button>
+        <span class="mini-note">{C.lesson.waits}</span>
+      </div>
     </div>
   );
 }

@@ -23,7 +23,8 @@ export class Rails extends MiniGame {
   private readonly plan: { at: number; kind: FaultKind }[];
   private sample = 0;
 
-  constructor(seed: number, ctx: MiniContext) {
+  /** `faults`: a given list instead of a drawn one (the demonstration). */
+  constructor(seed: number, ctx: MiniContext, faults?: { at: number; kind: FaultKind }[]) {
     super(seed);
     this.protectedRails = ctx.latchup;
     this.showBase = ctx.prep.includes('limits');
@@ -36,7 +37,7 @@ export class Rails extends MiniGame {
     for (let i = 0; i < LATCHES; i++) plan.push({ at: 1.6 + i * 2.2 + this.between(0, 1.2), kind: real });
     for (let i = 0; i < 7; i++) plan.push({ at: 2.4 + i * 3.7 + this.between(0, 1.6), kind: 'spike' });
     if (ctx.latchup) for (let i = 0; i < 5; i++) plan.push({ at: 3 + i * 5 + this.between(0, 2), kind: 'auto' });
-    this.plan = plan.sort((a, b) => a.at - b.at);
+    this.plan = faults ?? plan.sort((a, b) => a.at - b.at);
   }
 
   private noise(): number { return (this.rand() - 0.5) * 0.06; }
