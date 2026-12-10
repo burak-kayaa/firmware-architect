@@ -296,6 +296,14 @@ await step('final mission: prepare, launch and watch the probe', async () => {
   assert(await launchBtn.isEnabled(), 'launch is not offered for a probe that meets the goal');
   await launchBtn.click();
   await p.getByRole('dialog').getByRole('button', { name: 'Launch' }).click();
+  // the launch sequence plays, holds the game clock, and can be skipped
+  await p.locator('.cinema.is-on').waitFor();
+  await p.locator('.cinema-caption span').waitFor();
+  const held = await credits(p);
+  await p.waitForTimeout(600);
+  assert((await credits(p)) === held, 'the game ran on behind the launch sequence');
+  await p.locator('.cinema').getByRole('button', { name: 'Skip' }).click();
+  await p.locator('.cinema').waitFor({ state: 'detached' });
   await p.locator('.storm-hud').waitFor();
   assert((await p.locator('.storm-hud').innerText()).includes('Storm in'), 'storm countdown missing');
   assert(await p.locator('.storm-line').isVisible(), 'storm timeline missing');
@@ -304,6 +312,20 @@ await step('final mission: prepare, launch and watch the probe', async () => {
   await p.locator('.view-toggle').getByRole('button', { name: 'Ground' }).click();
   await p.locator('.view-toggle').getByRole('button', { name: 'Probe', exact: true }).click();
   assert((await p.locator('.ms-badge').innerText()).toLowerCase().includes('cruise'), 'not cruising after launch');
+  // Mission Control: decline the launch task, take it over after all, miss everything, and the flight goes on
+  await p.locator('.mini-card').getByRole('button', { name: 'Not now' }).click();
+  await p.locator('.mini-card').waitFor({ state: 'detached' });
+  await p.locator('.mini-bar').getByRole('button', { name: /Take over/ }).click();
+  await p.locator('.mini-pads').waitFor();
+  const before = await credits(p);
+  for (let i = 0; i < 3; i++) { await p.waitForTimeout(3600); await p.keyboard.press('Space'); }
+  assert((await credits(p)) >= before, 'credits fell during a minigame');
+  const result = p.locator('.mini-card.is-result');
+  for (let i = 0; i < 20 && !(await result.isVisible()); i++) { await p.keyboard.press('1'); await p.waitForTimeout(1500); }
+  await result.waitFor();
+  await result.getByRole('button', { name: 'Continue' }).click();
+  assert(await p.locator('.ms-stars li').count() === 7, 'mission control list missing');
+  assert(await p.locator('.storm-hud').isVisible(), 'flight did not go on after the minigame');
   await p.context().close();
 });
 

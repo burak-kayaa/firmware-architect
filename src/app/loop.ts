@@ -65,7 +65,7 @@ export class GameLoop {
       if (gap > AWAY_THRESHOLD_MS) {           // the machine slept or the tab was frozen
         this.actions.away(this.lastWall, wall);
         dt = 0;
-      } else if (dt > 0) {
+      } else if (dt > 0 && !(this.store.ui.cinema && !this.store.ui.cinema.out)) {   // the launch sequence holds the clock
         tick(s, Math.min(dt, AWAY_THRESHOLD_MS / 1000));
       }
     }

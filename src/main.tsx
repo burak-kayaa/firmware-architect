@@ -96,6 +96,7 @@ function play(takeOver: boolean): void {
 }
 
 store.subscribe(() => feedback.sync());
+store.subscribe(() => actions.syncMini());
 let lastTitle = '';
 store.subscribe(() => {
   const s = store.state;

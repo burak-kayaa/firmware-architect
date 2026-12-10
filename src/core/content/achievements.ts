@@ -3,6 +3,7 @@
 
 import type { Snapshot, Stats } from '../sim/model.ts';
 import type { GameState } from '../game/state.ts';
+import { MAX_STARS, MINIS, starTotal } from './minigames.ts';
 import { RESEARCH } from './research.ts';
 
 export interface AchievementDef {
@@ -53,7 +54,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'carrington_survivor', name: 'Carrington Survivor', desc: 'Bring the probe through the solar storm.', check: (s) => s.mission?.phase === 'done' },
   { id: 'autonomous_flight', name: 'Autonomous Flight', desc: 'Survive the storm without sending a single command by hand.', check: (s) => s.mission?.phase === 'done' && s.mission.manual === 0 },
   { id: 'zero_downtime', name: 'Zero Downtime', desc: 'Survive the storm without a single processor hang.', check: (s) => s.mission?.phase === 'done' && s.mission.sefi === 0 },
-  { id: 'rad_hard', name: 'Rad-hard', desc: 'Finish the final mission with grade S.', check: (s) => s.mission?.phase === 'done' && s.mission.grade === 'S' },
+  { id: 'rad_hard', name: 'Rad-hard', desc: 'Finish the final mission with grade S.', check: (s) => s.mission?.phase === 'done' && (s.mission.grade === 'S' || s.mission.grade === 'S+') },
+  { id: 'mission_control', name: 'Mission Control', desc: 'Earn a star in every Mission Control task of one flight.', check: (s) => MINIS.every((d) => (s.mission?.stars[d.id] ?? 0) >= 1) },
+  { id: 'flight_director', name: 'Flight Director', desc: 'Earn all the Mission Control stars in one flight.', check: (s) => starTotal(s.mission?.stars ?? {}) >= MAX_STARS },
+  { id: 'beyond_flawless', name: 'Beyond Flawless', desc: 'Finish the final mission with grade S+.', check: (s) => s.mission?.phase === 'done' && s.mission.grade === 'S+' },
   { id: 'lean_machine', name: 'Lean Machine', desc: 'Survive the storm on the baseline 45 W RTG.', check: (s) => s.mission?.phase === 'done' && (s.mission.levels.rtg ?? 0) === 0 },
   { id: 'solar_maximum', name: 'Solar Maximum', desc: 'Reach Flight Heritage 5.', check: (s) => (s.prestige.perks.flight_heritage ?? 0) >= 5 },
 ];

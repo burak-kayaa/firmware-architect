@@ -45,14 +45,14 @@ export const HIT_RATE = 2;
 export const HOT_CLOCK_SHARE = 0.9;
 
 /** Science returned as a share of the same probe in calm space. Every safe mode also costs one grade step. */
-export type Grade = 'S' | 'A' | 'B' | 'C';
+export type Grade = 'S+' | 'S' | 'A' | 'B' | 'C';     // S+: an S with the stars of Mission Control (content/minigames.ts)
 export const GRADES: { grade: Grade; min: number }[] = [
   { grade: 'S', min: 0.9 },
   { grade: 'A', min: 0.75 },
   { grade: 'B', min: 0.55 },
   { grade: 'C', min: 0 },
 ];
-export const AP_BONUS: Record<Grade, number> = { S: 8, A: 5, B: 3, C: 2 };
+export const AP_BONUS: Record<Grade, number> = { 'S+': 10, S: 8, A: 5, B: 3, C: 2 };
 
 /** Ground upgrades whose flight level the player may lower (never raise) before launch. */
 export const CONFIGURABLE = ['node_expansion', 'multi_core', 'dsp_coprocessor', 'fpga_fabric', 'npu_scaling', 'sensor_expansion'] as const;

@@ -3,6 +3,8 @@
 import { useGame } from '../app/store.ts';
 import { DEV_STAGES } from '../core/content/dev-stages.ts';
 import type { DevStage } from '../core/game/dev.ts';
+import { WAVES } from '../core/content/mission.ts';
+import { inFlight } from '../core/game/mission.ts';
 import { fmtDuration } from '../core/format.ts';
 import { t } from '../i18n/index.ts';
 import { Dialog } from './Modals.tsx';
@@ -53,6 +55,20 @@ export function DevPanel() {
         )}
       </div>
       <p class="field-help">{D.stagesHelp}</p>
+
+      <h3 class="section-title">{D.flight}</h3>
+      <div class="dev-btns">
+        <button class="btn btn-small" onClick={() => a.devFlight(false)}>{D.flightBare}</button>
+        <button class="btn btn-small" onClick={() => a.devFlight(true)}>{D.flightFull}</button>
+      </div>
+      <div class="dev-btns dev-phases">
+        {[-1, ...WAVES.keys()].map((w) => (
+          <button key={w} class="btn btn-small" disabled={!inFlight(store.state.mission)} onClick={() => a.devPhase(w)}>
+            {w < 0 ? t.mission.phase.cruise : t.mission.waves[WAVES[w].id]}
+          </button>
+        ))}
+      </div>
+      <p class="field-help">{D.flightHelp}</p>
 
       <h3 class="section-title">{D.resources}</h3>
       <div class="dev-btns">

@@ -1,6 +1,6 @@
 # Firmware Architect: Final Mission "Carrington" (tasarım)
 
-> **Sürüm:** 1.1 · **Tarih:** 2026-12-09 · **Durum:** uygulandı (kararlar: DECISIONS.md D-048…D-056, D-058)
+> **Sürüm:** 1.1 · **Tarih:** 2026-12-09 · **Durum:** uygulandı (kararlar: DECISIONS.md D-048…D-056, D-058, D-060, D-061)
 > **Kapsam:** Oyun sonu genişlemesi (DLC tarzı): Custom ASIC'ten sonra açılan görev, hazırlık, fırlatma, final boss
 > (güneş fırtınası), final ekranı ve ödüller.
 > **Sayılar kalibre edildi** (`npm run balance:mission`, §13). Kesin değerlerin kaynağı `src/core/content/mission.ts`,
@@ -348,7 +348,8 @@ Ses: mevcut efektler (era, alert, fix) kullanılır; ayrı bir final parçası y
 
 ### 10.2 AP bonusu
 
-Görevin notuna göre bir kerelik Architecture Points (nesil başına bir kez): **S 8 · A 5 · B 3 · C 2**. Oyun sonunda
+Görevin notuna göre bir kerelik Architecture Points (nesil başına bir kez): **S+ 10 · S 8 · A 5 · B 3 · C 2**. Görev Kontrol'de toplanan
+her üç yıldız +1 AP ekler (§14). Oyun sonunda
 normal kazanç ~26 AP, yani bonus anlamlı ama prestij formülünü ezmiyor.
 
 ### 10.3 Solar Cycle: nesiller boyunca güçlenen fırtına
@@ -360,7 +361,7 @@ storm scale = 1 + 0,25 × (Flight Heritage seviyesi)      (akı ve tehlikeler bu
 Prestij döngüsüne somut bir hedef verir (PROGRESS.md: "prestij döngüsü ölçülmedi, hedefsiz"). Heritage 5'te fırtına
 2,25× güçtedir.
 
-### 10.4 Başarımlar (7)
+### 10.4 Başarımlar (10)
 
 | Başarım | Şart |
 |---|---|
@@ -368,9 +369,12 @@ Prestij döngüsüne somut bir hedef verir (PROGRESS.md: "prestij döngüsü öl
 | Carrington Survivor | Fırtınayı atlat |
 | Autonomous Flight | Fırtınada hiç elle komut göndermeden kazan (mevcut "Hands Off" başarımıyla karışmasın diye adı değişti) |
 | Zero Downtime | Fırtınada hiç SEFI kesintisi yaşamadan kazan |
-| Rad-hard | S notu al |
+| Rad-hard | S notu al (S+ da sayılır) |
 | Lean Machine | Yalnızca temel 45 W RTG ile kazan |
 | Solar Maximum | Flight Heritage 5'e ulaş |
+| Mission Control | Tek uçuşta bütün Görev Kontrol görevlerinden en az bir yıldız |
+| Flight Director | Tek uçuşta 21 yıldız |
+| Beyond Flawless | S+ notu al |
 
 ### 10.5 Ansiklopedi (8 girdi)
 
@@ -519,7 +523,7 @@ süredir; komut yine ışık gecikmesini bekler.
 9 S / 3 A. Kesin çarpmalar `prepared`'ın en düşük bütünlüğünü ortalama 53'ten 38'e indirdi. Her şeyi alan sonda:
 3 kesin çarpma, hepsi sondada onarılır; güvenli konumda Full TMR ve 3 kat kalkan yüzünden 113 °C'de saat %10'a
 kısılır ve not A'da kalır (bilinçli trade-off; artık bant ve hazırlık paneli bunu söylüyor). Ölçülmeyenler: rastgele
-botlar ve Heritage 5 fırtınası (§15).
+botlar ve Heritage 5 fırtınası (§16).
 
 ### 13.3 Testler
 
@@ -534,7 +538,56 @@ botlar ve Heritage 5 fırtınası (§15).
 
 ---
 
-## 14. Kararlar
+## 14. Görev Kontrol: evre minigame'leri (D-060)
+
+Uçuşun her evresinde 20–60 saniyelik, isteğe bağlı bir görev. Sonda sahnesinin üstünde oynanır; sahnede yalnızca kısa
+teknik etiketler, altında açıklama ve dokunmatik kumandalar bulunur.
+
+| Evre | Görev (EN / TR) | Ne yapılır | Tam donanımlı sondada |
+|---|---|---|---|
+| Yolculuk | Launch / Fırlatma | Üç kademeyi yakıt bittiği anda ayır, sonra dönmüş takımyıldızı tanı | aynı |
+| Uyarı | Batten down / Fırtınaya hazırlık | 5 hazırlıktan 3'ünü seç; her biri sonraki bir görevi kolaylaştırır | FDIR: 4 seçim |
+| Proton | Bit hunt / Bit avı | Satır ve sütun parity'sinin kesiştiği hücreyi bul | ECC + scrubbing tekil hataları düzeltir, çift hatalar kalır |
+| Latch-up | Breaker board / Sigorta panosu | Gerçek latch-up'ı geçici sıçramadan ayır, doğru hattı kapatıp aç | koruma bariz olanları temizler, sinsi olanlar kalır |
+| Güvenli konum | Late steering / Gecikmeli kumanda | Geç ulaşan komutlarla anteni Dünya'da tut, ısınma yayından kaçın | lazer: dar hedef, daha az ısınma |
+| CME | Dead reckoning / Kör uçuş | Karartmadan önce program yaz, çalışmasını izle | FDIR: 6 adım, daha çok tehdit |
+| Toparlanma | Carrier lock / Sinyal kilidi | Kayan taşıyıcı frekansı alıcıda tut | aynı |
+
+Kurallar:
+
+- **Cezasız.** Geçmek, bırakmak ya da kaybetmek hiçbir şeyi değiştirmez; fırtına eskisi gibi sürer. Evre sürdükçe yeniden
+  denenebilir, en iyi sonuç sayılır. Bırakılan oyun kaydedilmez.
+- **Ödül.** Görev başına 3, toplam 21 yıldız. Üç yıldız 1 AP (uçuş sonunda ödenir). 18 yıldızla alınan **S notu S+ olur**.
+  Fırtınada yeni kazanılan her yıldız Mission Integrity'ye 4 ekler.
+- **Gecikmeli kumanda soğutur.** Güvenli konumda alınan her yıldız ortam ısınmasını 15 °C azaltır (90 → 75 / 60 / 45 °C).
+  Her şeyi alan sondada iki yıldız kısılmayı bitirir; evrenin başında oynanırsa not A'dan (%85) S'ye (%92–95) çıkar,
+  yani S+ her donanımla ulaşılabilir. Yıldızsız sonda için hiçbir şey değişmez.
+- **Elle komut sayılmaz:** "Autonomous Flight" başarımı bozulmaz.
+- Yükseltmeler görevi silmez, kolay yarısını üstlenip zor yarısını bırakır.
+- Oyun sırasında yolculuk ×1'e iner; oyun duraklatılınca ya da bir pencere açılınca minigame de durur. Fırtına durmaz.
+- Safe Mode çalışan oyunu keser, yıldızlar kalır; dönüşte evrenin görevi yeniden sunulur. Yeni fırlatmada yıldızlar sıfırlanır.
+
+Dosyalar: `src/core/content/minigames.ts` (tanımlar, eşikler), `src/core/minigames/` (oyunlar: saf, tohumlu, 60 Hz sabit
+adım), `src/core/game/control.ts` (görevle bağ), `src/render/minigames.ts` (çizim), `src/ui/Minigame.tsx` (arayüz).
+Zorluk: `npm run balance:minigames` ([BALANCING.md](BALANCING.md) §0.10). Deneme: geliştirici modunda "Son görev".
+
+### 14.1 Fırlatma sahnesi (D-061)
+
+Fırlatmaya basınca tam ekran bir sahne oynar (~11 sn + ~6 sn). Görüntü tezgâhtaki karttan büyür, sonunda yine
+tezgâhtaki sonda görünümüne küçülür:
+
+1. Oyuncunun **kendi kartı** küçülüp sondanın gövdesine girer, altın panel kapanır.
+2. Şafakta rampa, geri sayım, ateşleme, kalkış. Gökyüzünde "Roketi sen mi uçuracaksın?" sorusu çıkar: *Kumandayı al*
+   Fırlatma minigame'ini başlatır (sahnenin ikinci yarısı minigame'den sonra gelir), *İzle* devam eder. 12 sn cevap
+   gelmezse kendiliğinden devam eder.
+3. Uzayda kaplama ayrılır, kollar ve anten açılır, Dünya küçülüp mavi noktaya döner, ilk sinyal gider.
+
+Sahne boyunca oyun saati durur (×10 hızda yolculuk kaçmasın). Geç / Esc her an atlar. "Hareketi azalt" açıkken hiç
+oynamaz. Dosyalar: `src/render/launch.ts`, `src/render/rocket.ts`, `src/ui/Cinema.tsx`.
+
+---
+
+## 15. Kararlar
 
 Açık kararların hepsi önerilen biçimde kabul edildi ve [DECISIONS.md](DECISIONS.md)'ye işlendi:
 
@@ -553,7 +606,7 @@ sunum ve ses (D-055), ödüller ve başarım adı (D-056).
 
 ---
 
-## 15. Durum
+## 16. Durum
 
 M1–M5 tamamlandı: çekirdek, denge, arayüz, sanat ve metinler, dokümanlar. Bilinçli olarak yapılmayanlar:
 

@@ -3,10 +3,12 @@
 // Everything here is pure on the game state; the UI wiring lives in src/app/actions.ts.
 
 import { RESEARCH } from '../content/research.ts';
-import { MISSION_ERA } from '../content/mission.ts';
+import { INTEGRITY_MAX, MISSION_ERA, MISSION_UPGRADES, WAVES } from '../content/mission.ts';
+import { MINIS } from '../content/minigames.ts';
+import { log } from '../../i18n/log.ts';
 import { advance } from './advance.ts';
 import { completeResearch, researchAvailable, snapshotOf, statsOf, updateDiscovery } from './engine.ts';
-import { acceptMission } from './mission.ts';
+import { acceptMission, inFlight, launch } from './mission.ts';
 import { newGame, type GameState } from './state.ts';
 
 export const DEV_KEY = 'firmware-architect/dev';
@@ -102,6 +104,33 @@ export function warp(state: GameState, gameSeconds: number): number {
 export function grantPoints(state: GameState, points: number): void {
   state.prestige.points += points;
   state.prestige.earned += points;
+}
+
+/** Launch the accepted mission at once: with every mission upgrade, or with just the link that reaches the goal. */
+export function devLaunch(state: GameState, full: boolean): boolean {
+  const m = state.mission;
+  if (!m || m.phase !== 'prep') return false;
+  m.levels = full ? Object.fromEntries(MISSION_UPGRADES.map((d) => [d.id, d.maxLevel])) : { deep_space_link: 1, onboard_compression: 1 };
+  return launch(state) === null;
+}
+
+/** Jump the flying probe to the start of the cruise (-1) or of a storm phase; its minigame is offered again. */
+export function devPhase(state: GameState, wave: number): boolean {
+  const m = state.mission;
+  if (!m || !inFlight(m) || wave < -1 || wave >= WAVES.length) return false;
+  m.playing = null;
+  m.events = [];
+  m.uplink = [];
+  if (m.integrity <= 0) m.integrity = INTEGRITY_MAX;
+  m.t = 0;
+  m.phase = wave < 0 ? 'cruise' : 'storm';
+  m.stormT = wave < 0 ? 0 : WAVES[wave].start;
+  m.wave = wave;
+  m.checkpoint = { science: m.science, baseline: m.baseline, stored: m.stored, burned: m.burned, failoverUsed: m.failoverUsed };
+  const def = MINIS.find((d) => d.phase === (wave < 0 ? 'cruise' : WAVES[wave].id));
+  if (def) m.stars = Object.fromEntries(Object.entries(m.stars).filter(([id]) => id !== def.id));
+  if (wave >= 0) log(state, 'event', { k: 'wave', wave });
+  return true;
 }
 
 /** Counts logo taps; true on the tap that completes the sequence. */

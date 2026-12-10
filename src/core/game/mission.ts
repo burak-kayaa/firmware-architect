@@ -17,6 +17,7 @@ import {
   RETRY_EASING_MAX, SAFE_S, SPACE_ENV, SPARE_COST_SHARE, SSR_DRAIN, STORM_END_DISTANCE, STORM_S, STRIKES, WAVES,
   cruiseConditions, stormConditions, waveAt, type Conditions, type FlightEventDef, type Grade,
 } from '../content/mission.ts';
+import { COOL_PER_STAR, S_PLUS_STARS, starAp, starTotal } from '../content/minigames.ts';
 import { nextRandom } from '../rng.ts';
 import {
   computeStats, costOf, evaluate, reqsMet, type Levels, type Mod, type Snapshot, type Stats, type UpgradeDef,
@@ -34,8 +35,8 @@ export const FLIGHT_CATALOGUE: UpgradeDef[] = [...CATALOGUE, SPACE_ENV, ...MISSI
 export const missionOffered = (state: GameState): boolean => statsOf(state)['sys.complete'] >= 1;
 export const inFlight = (m: MissionState | null): boolean => m !== null && (m.phase === 'cruise' || m.phase === 'storm' || m.phase === 'safe');
 export const launched = (m: MissionState | null): boolean => m !== null && m.phase !== 'prep';
-/** The storm is a reaction scene: it always plays at x1, whatever speed the player picked. */
-export const speedLocked = (state: GameState): boolean => state.mission?.phase === 'storm' || state.mission?.phase === 'safe';
+/** The storm is a reaction scene: it always plays at x1, whatever speed the player picked. So does a minigame. */
+export const speedLocked = (state: GameState): boolean => state.mission?.phase === 'storm' || state.mission?.phase === 'safe' || (state.mission?.playing ?? null) !== null;
 
 export function newMission(): MissionState {
   return {
@@ -43,6 +44,7 @@ export function newMission(): MissionState {
     integrity: INTEGRITY_MAX, science: 0, baseline: 0, totalScience: 0, stored: 0, events: [], uplink: [], otaOutage: 0, burned: 0,
     failoverUsed: false, checkpoint: { science: 0, baseline: 0, stored: 0, burned: 0, failoverUsed: false }, safeModes: 0, manual: 0,
     sefi: 0, hits: noHits(), autoFixed: 0, cmdFixed: 0, hot: false, spent: 0, launches: 0, grade: null, ratio: 0, endingSeen: false,
+    stars: {}, prep: [], playing: null,
   };
 }
 
@@ -118,7 +120,11 @@ export function conditionsOf(m: MissionState | null): Conditions {
     case 'prep': return CALM;
     case 'cruise': return cruiseConditions(m.t);
     case 'storm':
-    case 'safe': return stormConditions(m.stormT, stormScale(m));
+    case 'safe': {
+      const c = stormConditions(m.stormT, stormScale(m));
+      // an attitude flown well in Mission Control keeps the radiators out of the Sun
+      return c.ambientAdd > 0 ? { ...c, ambientAdd: Math.max(0, c.ambientAdd - COOL_PER_STAR * (m.stars.attitude ?? 0)) } : c;
+    }
     case 'done': return { ...CALM, delay: WAVES[WAVES.length - 1].delay, distance: STORM_END_DISTANCE };
   }
 }
@@ -265,6 +271,7 @@ export function launch(state: GameState): LaunchError | null {
   m.events = []; m.uplink = []; m.otaOutage = 0;
   m.burned = 0; m.failoverUsed = false; m.safeModes = 0; m.manual = 0; m.sefi = 0;
   m.hits = noHits(); m.autoFixed = 0; m.cmdFixed = 0; m.hot = false;
+  m.stars = {}; m.prep = []; m.playing = null;
   m.checkpoint = { science: 0, baseline: 0, stored: 0, burned: 0, failoverUsed: false };
   m.launches += 1;
   log(state, 'era', { k: 'mission', key: 'launch' });
@@ -290,6 +297,7 @@ export function buildSpare(state: GameState): boolean {
   Object.assign(m, {
     phase: 'prep', base: null, clock: 0, t: 0, stormT: 0, wave: -1, integrity: INTEGRITY_MAX, science: 0, baseline: 0,
     totalScience: 0, stored: 0, events: [], uplink: [], otaOutage: 0, burned: 0, failoverUsed: false, safeModes: 0, manual: 0,
+    stars: {}, prep: [], playing: null,
     sefi: 0, hits: noHits(), autoFixed: 0, cmdFixed: 0, hot: false, checkpoint: { science: 0, baseline: 0, stored: 0, burned: 0, failoverUsed: false },
   } satisfies Partial<MissionState>);
   log(state, 'info', { k: 'mission', key: 'spare' });
@@ -308,6 +316,7 @@ function enterSafeMode(state: GameState): void {
   m.otaOutage = 0;
   m.integrity = 0;
   m.hot = false;
+  m.playing = null;
   log(state, 'warning', { k: 'mission', key: 'safe', v: m.safeModes });
 }
 
@@ -600,6 +609,8 @@ function finishMission(state: GameState): void {
   m.stored = 0;
   m.ratio = Math.min(1, scienceRatio(m));
   m.grade = gradeFor(m.ratio, m.safeModes);
+  if (m.grade === 'S' && starTotal(m.stars) >= S_PLUS_STARS) m.grade = 'S+';
+  m.playing = null;
   m.phase = 'done';
   m.events = [];
   m.uplink = [];
@@ -613,7 +624,7 @@ function finishMission(state: GameState): void {
     state.prestige.perks = { ...state.prestige.perks, flight_heritage: heritage + 1 };
     log(state, 'era', { k: 'mission', key: 'heritage', v: heritage + 1 });
   }
-  const ap = AP_BONUS[m.grade];
+  const ap = AP_BONUS[m.grade] + starAp(m.stars);
   state.prestige.points += ap;
   state.prestige.earned += ap;
   log(state, 'era', { k: 'mission', key: 'apBonus', v: ap });

@@ -20,6 +20,8 @@ import type { UpgradeDef } from '../core/sim/model.ts';
 import { CATEGORY_COLOR, CATEGORY_ICON, Icon } from './icons.tsx';
 import { clock, fmtStopped, n } from './helpers.ts';
 import { t } from '../i18n/index.ts';
+import { ControlStars } from './Minigame.tsx';
+import { starAp, starTotal, S_PLUS_STARS } from '../core/content/minigames.ts';
 
 const ops = (s: GameState, v: number) => fmtOps(v, s.settings.notation);
 
@@ -235,6 +237,7 @@ function Flight() {
         {ssr && <><dt>{T.stored}</dt><dd class="num">{n(s, m.stored)}</dd></>}
       </dl>
       {m.phase === 'safe' && <p class="ms-help">{T.safePatch}</p>}
+      <ControlStars />
       <WaveList />
       <Layers />
       <h3 class="ms-h">{T.patches}</h3>
@@ -334,16 +337,19 @@ function Done() {
   return (
     <div class="panel-body mission">
       <p class="ms-phase"><span class="ms-badge ms-badge-done">{T.phase.done}</span> {T.title}</p>
-      <div class={`ms-grade grade-${grade}`}>
+      <div class={`ms-grade grade-${grade[0]}`}>
         <span class="ms-grade-letter">{grade}</span>
         <span><b>{T.gradeText[grade]}</b><br /><span class="muted">{T.ratio(fmtPct(m.ratio))}</span></span>
       </div>
       <p>{T.doneText}</p>
+      {grade === 'S' && starTotal(m.stars) < S_PLUS_STARS && <p class="ms-help">{T.control.sPlusHint(S_PLUS_STARS)}</p>}
+      <ControlStars rewards />
       <Layers />
       <h3 class="ms-h">{T.rewards}</h3>
       <ul class="ms-rewards">
         <li><Icon name="star" size={13} /> {T.heritage(heritage)}</li>
         <li><Icon name="layers" size={13} /> {T.ap(AP_BONUS[grade])}</li>
+        {starAp(m.stars) > 0 && <li><Icon name="star" size={13} /> {T.control.starAp(starAp(m.stars), starTotal(m.stars))}</li>}
       </ul>
       <div class="ms-done-actions">
         <button class="btn btn-primary" onClick={() => store.actions.showEnding(true)}>{T.viewEnding}</button>

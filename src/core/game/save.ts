@@ -8,6 +8,7 @@ import { EVENT_BY_ID } from '../content/events.ts';
 import { ACHIEVEMENT_BY_ID, BOARD_COLORS } from '../content/achievements.ts';
 import { PERK_BY_ID } from '../content/prestige.ts';
 import { CONFIGURABLE, CRUISE_S, FLIGHT_EVENT_BY_ID, INTEGRITY_MAX, MISSION_UPGRADE_BY_ID, SAFE_S, STORM_S, WAVES } from '../content/mission.ts';
+import { MINIS, PREPS } from '../content/minigames.ts';
 import { newMission } from './mission.ts';
 import {
   SAVE_VERSION, SPEEDS, defaultSettings, newGame,
@@ -296,10 +297,13 @@ function validateMission(x: unknown, s: GameState, repaired: string[]): MissionS
   m.hot = x.hot === true && m.phase === 'storm';
   m.spent = f(x.spent, 0);
   m.launches = Math.floor(f(x.launches, m.phase === 'prep' ? 0 : 1));
-  m.grade = x.grade === 'S' || x.grade === 'A' || x.grade === 'B' || x.grade === 'C' ? x.grade : null;
+  m.grade = x.grade === 'S+' || x.grade === 'S' || x.grade === 'A' || x.grade === 'B' || x.grade === 'C' ? x.grade : null;
   if (m.phase === 'done' && !m.grade) { repaired.push('mission: finished without a grade'); m.grade = 'C'; }
   m.ratio = f(x.ratio, 0);
   m.endingSeen = x.endingSeen !== false;
+  // Mission Control (missions saved before it existed simply have no stars yet)
+  if (isObj(x.stars)) for (const d of MINIS) { const v = x.stars[d.id]; if (typeof v === 'number') m.stars[d.id] = Math.floor(f(v, 0, 3)); }
+  if (Array.isArray(x.prep)) m.prep = PREPS.map((p) => p.id).filter((id) => (x.prep as unknown[]).includes(id));
   return m;
 }
 

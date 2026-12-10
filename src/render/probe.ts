@@ -10,9 +10,9 @@ import { drawText, textWidth } from './font.ts';
 import { H, W } from './layout.ts';
 
 type Ctx = CanvasRenderingContext2D;
-const R = (c: Ctx, x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+export const R = (c: Ctx, x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 
-const P = {
+export const P = {
   space: '#04060b', star: ['#3a4152', '#7c8699', '#d6dce6'],
   sun: '#fff1b8', sunMid: '#ffcf5c', sunGlow: '#ff9f1c',
   foil: '#d9a441', foilHi: '#ffd166', foilDark: '#8c5523', foilDeep: '#5e3a17',
@@ -253,7 +253,7 @@ export function createProbeRenderer(canvas: HTMLCanvasElement): ProbeRenderer {
   return { draw, destroy: () => { streaks.length = 0; sparks.length = 0; flashes.length = 0; } };
 }
 
-function disk(c: Ctx, cx: number, cy: number, r: number, col: string): void {
+export function disk(c: Ctx, cx: number, cy: number, r: number, col: string): void {
   c.fillStyle = col;
   const rr = r * r;
   for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, Math.ceil(cy + r)); y++) {
@@ -265,14 +265,16 @@ function disk(c: Ctx, cx: number, cy: number, r: number, col: string): void {
   }
 }
 
-function drawProbe(c: Ctx, x: number, y: number, o: { away: boolean; hot: boolean; dim: boolean; time: number; outage: boolean }): void {
+export function drawProbe(c: Ctx, x: number, y: number, o: { away: boolean; hot: boolean; dim: boolean; time: number; outage: boolean; deploy?: number; dish?: number }): void {
+  const out = o.deploy ?? 1, dish = o.dish ?? 1;     // how far the booms and the antenna are unfolded (launch)
+  const mag = Math.round(26 * out), arm = Math.round(18 * out);
   if (o.dim) c.globalAlpha = 0.75;
   // magnetometer boom (upper left) with sensor tip
-  for (let i = 0; i < 26; i++) R(c, x - 12 - i, y - 6 - Math.floor(i * 0.55), 1, 1, P.grey);
-  R(c, x - 39, y - 21, 3, 3, P.greyDark);
+  for (let i = 0; i < mag; i++) R(c, x - 12 - i, y - 6 - Math.floor(i * 0.55), 1, 1, P.grey);
+  R(c, x - 13 - mag, y - 7 - Math.floor(mag * 0.55), 3, 3, P.greyDark);
   // RTG boom (lower left) and the finned RTG
-  for (let i = 0; i < 18; i++) R(c, x - 12 - i, y + 6 + Math.floor(i * 0.5), 1, 1, P.grey);
-  const rx = x - 40, ry = y + 13;
+  for (let i = 0; i < arm; i++) R(c, x - 12 - i, y + 6 + Math.floor(i * 0.5), 1, 1, P.grey);
+  const rx = x - 22 - arm, ry = y + 4 + Math.round(arm * 0.5);
   R(c, rx, ry, 12, 6, P.rtg);
   for (let i = 0; i < 4; i++) R(c, rx + 1 + i * 3, ry - 2, 1, 10, P.fin);
   R(c, rx + 2, ry + 2, 8, 2, o.time ? (Math.sin(o.time * 2) > 0 ? P.rtgHot : '#9c3524') : P.rtgHot);
@@ -294,9 +296,9 @@ function drawProbe(c: Ctx, x: number, y: number, o: { away: boolean; hot: boolea
   if (!o.away) {
     // dish seen at an angle, opening towards the upper right
     const rows: [number, number][] = [[3, 6], [1, 10], [0, 13], [0, 14], [1, 13], [3, 11], [6, 7]];
-    rows.forEach(([dx, w], i) => R(c, ax + dx - 2, ay - 6 + i, w, 1, i < 2 ? P.white : i < 5 ? '#c9cfd6' : P.grey));
-    R(c, ax + 5, ay - 9, 1, 4, P.grey);
-    R(c, ax + 4, ay - 10, 3, 1, P.white);
+    // unfolding: the rim opens from the hub outwards
+    rows.forEach(([dx, w], i) => { const open = Math.round(w * dish); if (open > 0) R(c, ax + dx - 2 + (w - open) / 2, ay - 6 + i, open, 1, i < 2 ? P.white : i < 5 ? '#c9cfd6' : P.grey); });
+    if (dish >= 1) { R(c, ax + 5, ay - 9, 1, 4, P.grey); R(c, ax + 4, ay - 10, 3, 1, P.white); }
   } else {
     const rows: [number, number][] = [[4, 6], [2, 10], [1, 12], [1, 12], [2, 10], [4, 6]];
     rows.forEach(([dx, w], i) => R(c, ax - 18 + dx, ay + 18 + i, w, 1, i < 2 ? P.grey : '#c9cfd6'));

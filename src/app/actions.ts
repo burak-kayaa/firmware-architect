@@ -5,12 +5,16 @@ import {
   ClickLimiter, buy, buyPerk, click, fixEvent, preview, prestige, purchaseError, startResearch, type PurchaseError,
 } from '../core/game/engine.ts';
 import { clearSave, deserialize, exportSave, importSave, saveToStorage, serialize, writeBackup, type KV, type SaveError } from '../core/game/save.ts';
+import { abortMini, finishMini, miniContext, miniPlayable, miniSeed, prepPicks, sendPreps, startMini } from '../core/game/control.ts';
+import type { CinemaPart } from '../render/launch.ts';
+import type { MiniId, PrepId } from '../core/content/minigames.ts';
+import { createGame } from '../core/minigames/index.ts';
 import { newGame, type GameState, type Settings, type Speed } from '../core/game/state.ts';
 import { UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { RESEARCH_BY_ID } from '../core/content/research.ts';
 import { fmt, fmtDuration } from '../core/format.ts';
 import type { AudioEngine } from '../audio/audio.ts';
-import type { GameStore } from './store.ts';
+import type { GameStore, UiState } from './store.ts';
 import { t, type Lang } from '../i18n/index.ts';
 import { log } from '../i18n/log.ts';
 import { applyLanguage, saveLanguage } from './language.ts';
@@ -18,7 +22,7 @@ import {
   acceptMission, buildSpare, buyMissionUpgrade, flightLevels, launch, resumeFromSafe, sendFix, setConfig, type MissionBuyError,
 } from '../core/game/mission.ts';
 import { MISSION_UPGRADE_BY_ID } from '../core/content/mission.ts';
-import {
+import { devLaunch, devPhase,
   DEV_KEEP_KEY, DEV_KEY, TapCounter, finishActiveResearch, finishEraResearch, grantIncome, grantPoints, stageState, warp,
 } from '../core/game/dev.ts';
 import { DEV_STAGES } from '../core/content/dev-stages.ts';
@@ -60,6 +64,11 @@ export function purchaseErrorText(state: GameState, id: string, e: PurchaseError
     case 'blocked:thermal': return E.thermal;
   }
 }
+
+/** Identifies one offer of a minigame: the same phase after a safe mode is offered again. */
+export const miniKey = (s: GameState, id: MiniId): string => `${s.prestige.generation}:${s.mission?.launches ?? 0}:${s.mission?.safeModes ?? 0}:${id}`;
+const MINI_READY_S = 3;
+const MINI_RESULT_S = 6;
 
 export const PEEK_KEY = 'firmware-architect/peek';
 
@@ -265,13 +274,51 @@ export class Actions {
     this.audio.unlock();
     if (!confirmed) { this.store.setUi({ modal: { kind: 'confirm-launch' } }); return; }
     if (launch(this.s) === null) {
-      this.audio.play('era');
-      this.store.setUi({ modal: null, benchView: 'probe', mobileTab: 'board' });
+      const cinema = this.cinemaFor('up');
+      this.audio.play(cinema ? 'click' : 'era');
+      this.store.setUi({ modal: null, benchView: 'probe', mobileTab: 'board', cinema });
       this.save();
     } else {
       this.audio.play('error');
       this.store.setUi({ modal: null });
     }
+  }
+
+  // ---- the launch sequence (ui/Cinema.tsx) ----
+  private cinemaFor(part: CinemaPart): UiState['cinema'] {
+    const still = this.s.settings.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    return still ? null : { part, out: false };
+  }
+
+  /** Take the stick for the stages; the probe unfolds once the minigame is over. */
+  cinemaFly(): void {
+    this.startMini('ascent');
+    this.store.unfoldNext = this.store.mini !== null;
+    this.cinemaOut();
+  }
+
+  cinemaWatch(): void {
+    this.skipMini();
+    this.store.setUi({ cinema: this.cinemaFor('deploy') });
+  }
+
+  /** Straight to the flight. The Launch task is still offered on the bench. */
+  cinemaSkip(): void {
+    if (this.store.ui.cinema && !this.store.ui.cinema.out) this.store.setUi({ cinema: { part: 'deploy', out: true } });
+  }
+
+  cinemaOut(): void {
+    const c = this.store.ui.cinema;
+    if (c) this.store.setUi({ cinema: { ...c, out: true } });
+  }
+
+  cinemaEnd(): void { this.store.setUi({ cinema: null }); }
+
+  /** After the Launch minigame: the second half of the sequence it interrupted. */
+  private unfold(): void {
+    if (!this.store.unfoldNext) return;
+    this.store.unfoldNext = false;
+    if (this.s.mission?.phase === 'cruise' && !this.store.ui.modal) this.store.setUi({ cinema: this.cinemaFor('deploy'), benchView: 'probe', mobileTab: 'board' });
   }
 
   sendFix(eventId: string): void {
@@ -289,6 +336,99 @@ export class Actions {
     if (buildSpare(this.s)) { this.audio.play('install'); this.save(); }
     else this.audio.play('error');
     this.store.setUi({ modal: null });
+  }
+
+  // ---- Mission Control (the minigames of the final mission) ----
+  startMini(id: MiniId): void {
+    this.audio.unlock();
+    if (this.s.settings.paused) this.setPaused(false);
+    if (!startMini(this.s, id)) return;
+    this.store.mini = {
+      id, game: id === 'prep' ? null : createGame(id, miniSeed(this.s), miniContext(this.s)),
+      ready: id === 'prep' ? 0 : MINI_READY_S, result: null, repaired: 0, resultLeft: 0, picks: [],
+    };
+    this.audio.play('unlock');
+    this.store.setUi({ benchView: 'probe', mobileTab: 'board', hover: null });
+  }
+
+  skipMini(): void {
+    const def = miniPlayable(this.s);
+    if (def) this.store.setUi({ miniSkipped: miniKey(this.s, def.id) });
+  }
+
+  /** Leave a running game: nothing is recorded, it can be started again while its phase lasts. */
+  quitMini(): void {
+    const id = this.store.mini?.id;
+    abortMini(this.s);
+    this.store.mini = null;
+    this.store.setUi(id ? { miniSkipped: miniKey(this.s, id) } : {});
+    this.unfold();
+  }
+
+  closeMini(): void {
+    this.store.mini = null;
+    this.store.notify();
+    this.unfold();
+  }
+
+  togglePrep(id: PrepId): void {
+    const m = this.store.mini;
+    if (m?.id !== 'prep') return;
+    if (m.picks.includes(id)) m.picks = m.picks.filter((x) => x !== id);
+    else if (m.picks.length < prepPicks(this.s)) m.picks = [...m.picks, id];
+    this.audio.play('click');
+    this.store.notify();
+  }
+
+  sendPreps(): void {
+    const m = this.store.mini;
+    if (m?.id === 'prep' && m.picks.length) this.miniResult(() => sendPreps(this.s, m.picks));
+  }
+
+  private miniResult(finish: () => number | null): void {
+    const m = this.store.mini;
+    if (!m) return;
+    const before = this.s.mission?.integrity ?? 0;
+    const stars = finish();
+    if (stars === null) { this.store.mini = null; this.store.notify(); return; }
+    m.result = stars;
+    m.repaired = Math.round((this.s.mission?.integrity ?? 0) - before);
+    m.resultLeft = MINI_RESULT_S;
+    this.audio.play(stars === 3 ? 'achievement' : stars > 0 ? 'unlock' : 'error');
+    this.save();
+    this.store.notify();
+  }
+
+  /** Every animation frame in which the probe scene is on screen. */
+  miniFrame(dt: number): void {
+    const m = this.store.mini;
+    if (!m || this.s.settings.paused || this.store.ui.modal) return;
+    if (m.result !== null) {
+      m.resultLeft -= dt;
+      if (m.resultLeft <= 0) this.closeMini();
+      return;
+    }
+    if (!m.game) return;
+    if (m.ready > 0) {
+      const before = Math.ceil(m.ready);
+      m.ready -= dt;
+      if (Math.ceil(m.ready) < before) this.audio.play(m.ready > 0 ? 'miniTick' : 'miniStage');
+      return;
+    }
+    m.game.advance(dt);
+    for (const c of m.game.drainCues()) this.audio.play(c === 'good' ? 'miniGood' : c === 'bad' ? 'miniBad' : c === 'stage' ? 'miniStage' : 'miniTick');
+    if (m.game.over) { const g = m.game; this.miniResult(() => finishMini(this.s, g.score())); }
+  }
+
+  /** Keep the session and the mission in step (safe mode, a loaded save, the end of the alert phase). */
+  syncMini(): void {
+    const m = this.store.mini;
+    const playing = this.s.mission?.playing ?? null;
+    if (!m || m.result !== null) { if (playing !== null) abortMini(this.s); return; }
+    if (playing !== m.id) { this.store.mini = null; return; }
+    if (m.id === 'prep' && (this.s.mission!.wave !== 0 || this.s.mission!.phase !== 'storm')) {
+      if (m.picks.length) this.sendPreps(); else this.quitMini();
+    }
   }
 
   showEnding(on: boolean): void {
@@ -326,6 +466,23 @@ export class Actions {
     this.store.setUi({ modal: null, devKept: this.hasKept(), storeTab: mission ? 'mission' : 'upgrades', lastInstall: null, hover: null });
     this.audio.play('era');
     this.store.toast({ kind: 'info', title: t.dev.jumped(label) });
+  }
+
+  /** A finished system with the probe just launched. */
+  devFlight(full: boolean): void {
+    const stage = DEV_STAGES.find((x) => x.kind === 'complete');
+    if (!stage) return;
+    this.devStage(stage.id, true, full ? t.dev.flightFull : t.dev.flightBare);
+    if (devLaunch(this.s, full)) this.store.setUi({ benchView: 'probe', mobileTab: 'board', miniSkipped: null, cinema: this.cinemaFor('up') });
+    this.save();
+  }
+
+  devPhase(wave: number): void {
+    if (!devPhase(this.s, wave)) return;
+    this.store.mini = null;
+    this.store.unfoldNext = false;
+    this.save();
+    this.store.setUi({ modal: null, benchView: 'probe', mobileTab: 'board', miniSkipped: null, cinema: null });
   }
 
   /** Back to the game that was kept aside before the first jump. */

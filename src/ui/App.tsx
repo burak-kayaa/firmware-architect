@@ -8,6 +8,8 @@ import { Bench } from './Bench.tsx';
 import { StorePanel } from './StorePanel.tsx';
 import { Modals } from './Modals.tsx';
 import { Banner, Ending, LockedOut, OfflineReport, StartScreen, Toasts } from './Overlays.tsx';
+import { miniPlayable } from '../core/game/control.ts';
+import { Cinema } from './Cinema.tsx';
 import { Icon } from './icons.tsx';
 import { t } from '../i18n/index.ts';
 
@@ -22,7 +24,7 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.code !== 'Space' && e.code !== 'KeyP') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
-      if (store.ui.modal || store.ui.lockedOut || store.ui.fatal || !store.state.started || store.state.pendingOffline) return;
+      if (store.ui.cinema || store.ui.modal || store.ui.lockedOut || store.ui.fatal || !store.state.started || store.state.pendingOffline) return;
       if (e.code === 'KeyP') {
         if (t?.closest('input, textarea, select, [contenteditable="true"]')) return;
         e.preventDefault();
@@ -58,7 +60,7 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
             aria-selected={ui.mobileTab === id} onClick={() => store.setUi({ mobileTab: id })}>
             {t.tabs[id]}
             {id === 'system' && s.events.active.length > 0 && <Icon name="alert" class="st-icon st-bad" size={14} />}
-            {id === 'board' && ((s.mission?.events.length ?? 0) > 0 || s.mission?.phase === 'safe') && <Icon name="probe" class="st-icon st-bad" size={14} />}
+            {id === 'board' && ((s.mission?.events.length ?? 0) > 0 || s.mission?.phase === 'safe' || miniPlayable(s) !== null) && <Icon name="probe" class="st-icon st-bad" size={14} />}
           </button>
         ))}
       </nav>
@@ -72,6 +74,7 @@ export function App({ onPlayHere }: { onPlayHere: () => void }) {
       {s.started && !s.pendingOffline && <Modals />}
       {s.started && s.pendingOffline && <OfflineReport />}
       {s.started && ui.ending && !ui.modal && <Ending />}
+      {s.started && ui.cinema && <Cinema />}
       {!s.started && !ui.lockedOut && <StartScreen />}
       {ui.lockedOut && <LockedOut onPlayHere={onPlayHere} />}
     </div>

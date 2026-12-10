@@ -16,6 +16,7 @@ import { Dialog } from './Modals.tsx';
 import { BrandMark, Icon } from './icons.tsx';
 import { BoardView } from './Bench.tsx';
 import { n, rate } from './helpers.ts';
+import { MAX_STARS, starTotal } from '../core/content/minigames.ts';
 import { t } from '../i18n/index.ts';
 import { LanguagePicker } from './LanguagePicker.tsx';
 
@@ -213,6 +214,7 @@ export function Ending() {
     [T.endRows.events, String(s.stats.eventsTotal)],
     [T.endRows.grade, `${m.grade ?? '—'} · ${m.grade ? T.gradeText[m.grade] : ''}`],
     [T.endRows.science, fmtPct(m.ratio)],
+    [T.endRows.stars, `${starTotal(m.stars)} / ${MAX_STARS}`],
     [T.endRows.hits, `${n(s, Math.floor(m.hits.shield + m.hits.hard + m.hits.ecc))} / ${n(s, Math.floor(m.hits.total))}`],
     [T.endRows.commands, String(m.manual)],
     [T.endRows.time, fmtDuration(s.stats.gameTime)],

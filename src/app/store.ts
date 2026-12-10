@@ -10,6 +10,9 @@ import type { Actions } from './actions.ts';
 import type { AudioEngine } from '../audio/audio.ts';
 import type { GameLoop } from './loop.ts';
 import type { Feedback } from './feedback.ts';
+import type { MiniId, PrepId } from '../core/content/minigames.ts';
+import type { CinemaPart } from '../render/launch.ts';
+import type { AnyGame } from '../core/minigames/index.ts';
 
 export type Modal =
   | { kind: 'settings' }
@@ -26,6 +29,17 @@ export type Modal =
   | { kind: 'dev' };
 
 export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 'unlock' | 'info' | 'warning' | 'event'; title: string; text?: string; until: number }
+
+/** A minigame on screen. Never saved: a reload hands the probe back. */
+export interface MiniSession {
+  id: MiniId;
+  game: AnyGame | null;            // null: the preparations, a plain choice
+  ready: number;                   // seconds until it starts
+  result: number | null;           // stars, once it is over
+  repaired: number;                // Mission Integrity the result gave back
+  resultLeft: number;              // seconds the result stays on screen
+  picks: PrepId[];
+}
 
 export interface UiState {
   storeTab: 'upgrades' | 'research' | 'automation' | 'mission';
@@ -51,19 +65,24 @@ export interface UiState {
   peekPinned: boolean;             // narrow screens: keep the board visible above the store
   devMode: boolean;                // hidden developer mode unlocked on this device (src/core/game/dev.ts)
   devKept: boolean;                // the player's own game is kept aside by the developer mode
+  /** The launch sequence on screen; `out`: on its way back into the bench, the game runs again. */
+  cinema: { part: CinemaPart; out: boolean } | null;
+  miniSkipped: string | null;      // the minigame offer the player declined (key: miniKey in actions.ts)
 }
 
 export function defaultUi(): UiState {
   return {
     storeTab: 'upgrades', benchView: 'probe', ending: false, storeKind: 'production', category: 'all', mobileTab: 'board', modal: null, toasts: [],
     hover: null, diagnoseOpen: false, researchEras: {}, lockedOut: false, storageOk: true, notice: null, fatal: null, lastInstall: null, peekPinned: false,
-    devMode: false, devKept: false,
+    devMode: false, devKept: false, cinema: null, miniSkipped: null,
   };
 }
 
 export class GameStore {
   state: GameState;
   ui: UiState = defaultUi();
+  mini: MiniSession | null = null;
+  unfoldNext = false;              // the Launch minigame interrupted the launch sequence: its second part follows
   // wired up in main.tsx
   actions!: Actions;
   audio!: AudioEngine;

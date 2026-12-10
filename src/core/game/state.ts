@@ -23,7 +23,8 @@ export type LogMsg =
   | { k: 'wave'; wave: number }
   | { k: 'flight'; ev: 'event' | 'fixed' | 'autoFixed' | 'resolved' | 'sent' | 'burned' | 'failover'; id: string }
   | { k: 'ota'; ev: 'sent' | 'applied'; id: string }
-  | { k: 'grade'; grade: string; pct: number };
+  | { k: 'grade'; grade: string; pct: number }
+  | { k: 'mini'; id: string; stars: number };
 export type MissionLogKey = 'accepted' | 'launch' | 'storm' | 'safe' | 'resume' | 'done' | 'spare' | 'heritage' | 'apBonus'
   | 'strike' | 'hot' | 'cool';
 export interface LogEntry { n: number; t: number; kind: LogKind; text: string; m?: LogMsg }
@@ -97,9 +98,12 @@ export interface MissionState {
   hot: boolean;             // the probe is throttling its clock to stay within its temperature limit
   spent: number;            // credits spent on mission upgrades (spare probe price)
   launches: number;
-  grade: 'S' | 'A' | 'B' | 'C' | null;
+  grade: 'S+' | 'S' | 'A' | 'B' | 'C' | null;
   ratio: number;            // science / baseline at the end
   endingSeen: boolean;
+  stars: Record<string, number>;   // Mission Control: best stars of each minigame on this flight
+  prep: string[];           // preparations sent in the alert phase
+  playing: string | null;   // the minigame on screen (the mission runs at x1 meanwhile); never survives a reload
 }
 
 export interface GameStats {

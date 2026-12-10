@@ -564,6 +564,9 @@ export const TR_ACHIEVEMENTS: Record<string, NameDesc> = {
   zero_downtime: { name: 'Sıfır Kesinti', desc: 'Tek bir işlemci kilitlenmesi yaşamadan fırtınayı atlat.' },
   rad_hard: { name: 'Rad-hard', desc: 'Son görevi S notuyla bitir.' },
   lean_machine: { name: 'Yalın Makine', desc: 'Fırtınayı temel 45 W RTG ile atlat.' },
+  mission_control: { name: 'Görev Kontrol', desc: 'Tek uçuşta bütün Görev Kontrol görevlerinden en az bir yıldız al.' },
+  flight_director: { name: 'Uçuş Direktörü', desc: 'Tek uçuşta Görev Kontrol’ün bütün yıldızlarını topla.' },
+  beyond_flawless: { name: 'Kusursuzun Ötesi', desc: 'Son görevi S+ notuyla bitir.' },
   solar_maximum: { name: 'Güneş Maksimumu', desc: 'Flight Heritage 5’e ulaş.' },
 };
 

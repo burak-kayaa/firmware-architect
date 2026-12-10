@@ -18,7 +18,7 @@
 
 Son görev (Era 7, Final Mission: Carrington): 10 görev yükseltmesi, 3 araştırma, 3 fırtına olayı.
 
-Ayrıca 9 sistem olayı, 40 başarım, 10 kalıcı perk ve 55 ansiklopedi girdisi.
+Ayrıca 9 sistem olayı, 43 başarım, 10 kalıcı perk ve 55 ansiklopedi girdisi.
 
 Okuma notları:
 
@@ -779,7 +779,7 @@ Araştırma krediyi başta öder, sonra oyun zamanı ister (süreler araştırma
 Sistem tamamlanınca (Custom ASIC) açılan isteğe bağlı oyun sonu görevi. Tasarım: [MISSION_CARRINGTON.md](MISSION_CARRINGTON.md).
 Görev yükseltmeleri yalnızca sondaya kurulur; yer sistemine dokunmaz. Fırlatma kapısı: sakin uzayda sonda, yer sisteminin başarılı işlemlerinin %20'sini döndürmeli.
 Yolculuk 3m 00s, fırtına 12m 00s (her zaman ×1). Not: sakin uzaydaki aynı sondaya göre bilim oranı, S ≥ %90, A ≥ %75, B ≥ %55; her safe mode notu bir kademe düşürür.
-AP ödülü: S 8, A 5, B 3, C 2. Her başarılı görev Flight Heritage'ı bir artırır (en çok 5).
+AP ödülü: S+ 10, S 8, A 5, B 3, C 2. Her başarılı görev Flight Heritage'ı bir artırır (en çok 5).
 
 Uzay ortamı (`space_env`, sondada her zaman açık): `pwr.supplymW` =45,000, `th.ambientC` =-20, `th.rth` ×2.5, `link.uartBaud` =0, `link.spiMbps` =0, `net.mbps` =0, `link.dsMBps` =10
 
@@ -951,6 +951,9 @@ Başarımlar ekonomiye dokunmaz. Sayıları arttıkça kartın lehim maskesi ren
 | Autonomous Flight | Survive the storm without sending a single command by hand. |
 | Zero Downtime | Survive the storm without a single processor hang. |
 | Rad-hard | Finish the final mission with grade S. |
+| Mission Control | Earn a star in every Mission Control task of one flight. |
+| Flight Director | Earn all the Mission Control stars in one flight. |
+| Beyond Flawless | Finish the final mission with grade S+. |
 | Lean Machine | Survive the storm on the baseline 45 W RTG. |
 | Solar Maximum | Reach Flight Heritage 5. |
 

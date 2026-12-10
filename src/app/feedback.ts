@@ -3,7 +3,7 @@
 
 import type { GameState, LogEntry } from '../core/game/state.ts';
 import { snapshotOf } from '../core/game/engine.ts';
-import type { GameStore } from './store.ts';
+import type { GameStore, UiState } from './store.ts';
 import { ACHIEVEMENT_BY_ID } from '../core/content/achievements.ts';
 import { RESEARCH_BY_ID } from '../core/content/research.ts';
 import { EVENT_BY_ID } from '../core/content/events.ts';
@@ -11,15 +11,18 @@ import { t } from '../i18n/index.ts';
 import { logText, researchUnlocks } from '../i18n/log.ts';
 import { STRIKES, WAVES } from '../core/content/mission.ts';
 import { autoFixAfter, conditionsOf, flightEval, missionOffered } from '../core/game/mission.ts';
+import { miniPlayable } from '../core/game/control.ts';
+import { miniKey } from './actions.ts';
 import { isDiscovered } from '../core/game/engine.ts';
 import { fmtDuration } from '../core/format.ts';
 import type { MusicCues, MusicScene } from '../audio/music.ts';
 
 /** What the music should play: the lab of the current era, or the scene of the final mission. */
-function musicCues(s: GameState, era: number, ending: boolean): MusicCues {
+function musicCues(s: GameState, era: number, ui: UiState): MusicCues {
   const m = s.mission;
   const c = conditionsOf(m);
-  const scene: MusicScene = ending || m?.phase === 'done' ? 'ending'
+  const scene: MusicScene = ui.ending || m?.phase === 'done' ? 'ending'
+    : ui.cinema?.part === 'up' && !ui.cinema.out ? 'ground'
     : m?.phase === 'cruise' ? 'cruise' : m?.phase === 'storm' ? 'storm' : m?.phase === 'safe' ? 'safe' : 'ground';
   return {
     scene, era, fan: (s.levels.active_cooling ?? 0) > 0,
@@ -34,6 +37,7 @@ export const OFFER_SEEN = 'mission_offer';
 
 export class Feedback {
   private seen = 0;
+  private offeredMini = '';
   private state: GameState | null = null;
 
   private readonly store: GameStore;
@@ -51,8 +55,9 @@ export class Feedback {
     const s = this.store.state;
     if (s !== this.state) this.skip();
     const snap = snapshotOf(s);
-    this.store.audio.setMusic(musicCues(s, snap.era, this.store.ui.ending));
+    this.store.audio.setMusic(musicCues(s, snap.era, this.store.ui));
     this.offer(s);
+    this.offerMini(s);
     if (s.logSeq <= this.seen) return;
     const fresh = s.log.filter((l) => l.n > this.seen);
     this.seen = s.logSeq;
@@ -118,6 +123,20 @@ export class Feedback {
     this.store.audio.play('era');
   }
 
+  /** A new Mission Control task: a sound, and a toast when the bench is not on screen. */
+  private offerMini(s: GameState): void {
+    const { store } = this;
+    const def = miniPlayable(s);
+    if (!def || s.mission!.stars[def.id] !== undefined || store.mini || store.ui.cinema) return;
+    const key = miniKey(s, def.id);
+    if (key === this.offeredMini || key === store.ui.miniSkipped) return;
+    this.offeredMini = key;
+    store.audio.play('unlock');
+    if (store.ui.mobileTab !== 'board' && window.matchMedia('(max-width: 1000px)').matches) {
+      store.toast({ kind: 'era', title: t.mission.control.offer, text: t.mission.control.names[def.id] }, 8000);
+    }
+  }
+
   /** Final mission entries: the storm phases and big moments get a toast, faults on board only a sound. */
   private mission(l: LogEntry): void {
     const { store } = this;
@@ -139,7 +158,8 @@ export class Feedback {
       switch (m.key) {
         case 'accepted':
         case 'launch':
-          store.toast({ kind: 'era', title: T.title, text: logText(l) }, 6000);
+          // the launch sequence speaks for itself
+          if (m.key === 'accepted' || !store.ui.cinema) store.toast({ kind: 'era', title: T.title, text: logText(l) }, 6000);
           break;
         case 'strike': {
           const strike = STRIKES[m.v ?? -1];

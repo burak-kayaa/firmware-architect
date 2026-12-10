@@ -19,6 +19,8 @@ import {
 } from '../core/game/mission.ts';
 import { CRUISE_S, FLIGHT_EVENT_BY_ID, INTEGRITY_MAX, SAFE_S, STORM_S, STRIKES, WAVES } from '../core/content/mission.ts';
 import type { MissionState } from '../core/game/state.ts';
+import { drawGame, drawReady } from '../render/minigames.ts';
+import { MiniBar, MiniOverlay } from './Minigame.tsx';
 import { fmtPct } from '../core/format.ts';
 
 export function Bench() {
@@ -28,18 +30,21 @@ export function Bench() {
   const p = platformLine(s, snap, statsOf(s));
   const m = s.mission;
   const probeOn = m !== null && m.phase !== 'prep';
-  const showProbe = probeOn && store.ui.benchView === 'probe';
+  const gameOn = store.mini !== null && store.mini.result === null;
+  const showProbe = probeOn && (store.ui.benchView === 'probe' || gameOn);
   return (
     <div class="column col-bench bench">
       <div class="board-frame">
         {showProbe ? <ProbeView /> : <BoardView />}
-        {probeOn && (
+        {probeOn && !gameOn && (
           <div class="view-toggle seg" role="group" aria-label={t.mission.viewAria}>
             <button aria-pressed={showProbe} onClick={() => store.setUi({ benchView: 'probe' })}><Icon name="probe" size={11} /> {t.mission.viewProbe}</button>
             <button aria-pressed={!showProbe} onClick={() => store.setUi({ benchView: 'ground' })}>{t.mission.viewGround}</button>
           </div>
         )}
-        {showProbe && <StormHud />}
+        {inFlight(m) && <MiniBar />}
+        {showProbe && (!store.mini?.game || !gameOn) && <StormHud />}
+        {inFlight(m) && <MiniOverlay />}
         {m?.phase === 'safe' && <SafeMode />}
         {s.settings.paused && (
           <div class="paused-overlay" role="status">
@@ -48,7 +53,7 @@ export function Bench() {
             <button class="btn btn-primary btn-small" onClick={() => store.actions.setPaused(false)}><Icon name="play" /> {t.bench.resume}</button>
           </div>
         )}
-        <p class="platform"><strong>{p.chip}</strong>: {p.detail}</p>
+        {!(gameOn && store.mini?.game) && <p class="platform"><strong>{p.chip}</strong>: {p.detail}</p>}
       </div>
       <div class="bench-row">
         <button class="manual" onClick={() => store.actions.manualOp()} title={t.bench.manualTitle} disabled={s.settings.paused}>
@@ -107,11 +112,45 @@ function ProbeView() {
     const canvas = ref.current!;
     const r = createProbeRenderer(canvas);
     const off = fitCanvas(canvas);
-    const stop = store.loop.onFrame((dt) => { if (canvas.offsetParent !== null) r.draw(store.state, dt); });
-    r.draw(store.state, 0);
+    const ctx = canvas.getContext('2d')!;
+    let time = 0;
+    const paint = (dt: number) => {
+      if (!store.state.settings.paused) time += dt;
+      r.draw(store.state, dt);
+      const m = store.mini;
+      if (!m?.game || m.result !== null) return;
+      drawGame(ctx, m.game, { time, reduced: store.state.settings.reducedMotion });
+      if (m.ready > 0) drawReady(ctx, m.ready);
+    };
+    const stop = store.loop.onFrame((dt) => {
+      if (canvas.offsetParent === null) return;
+      store.actions.miniFrame(dt);
+      paint(dt);
+    });
+    paint(0);
     return () => { stop(); off(); r.destroy(); };
   }, [store]);
-  return <canvas ref={ref} class="board-canvas" width={W} height={H} role="img" aria-label={t.mission.hud} />;
+  // Mission Control: the running game takes the pointer
+  const game = () => { const m = store.mini; return m?.game && m.result === null && m.ready <= 0 && !store.state.settings.paused ? m.game : null; };
+  const at = (e: PointerEvent): [number, number] => {
+    const rect = ref.current!.getBoundingClientRect();
+    return [((e.clientX - rect.left) * W) / rect.width, ((e.clientY - rect.top) * H) / rect.height];
+  };
+  const playing = store.mini?.game && store.mini.result === null;
+  return (
+    <canvas ref={ref} class={`board-canvas ${playing ? 'is-playing' : ''}`} width={W} height={H} role="img"
+      aria-label={playing ? t.mission.control.names[store.mini!.id] : t.mission.hud}
+      onPointerDown={(e) => {
+        const g = game();
+        if (!g) return;
+        e.preventDefault();
+        ref.current!.setPointerCapture(e.pointerId);
+        g.press(...at(e));
+      }}
+      onPointerMove={(e) => game()?.move(...at(e))}
+      onPointerUp={() => store.mini?.game?.release()}
+      onPointerCancel={() => store.mini?.game?.release()} />
+  );
 }
 
 /** Largest integer scale of the 320×180 canvas that fits its frame. Returns the cleanup. */

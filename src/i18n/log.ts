@@ -61,6 +61,7 @@ export function renderLog(m: LogMsg): string | null {
       return m.ev === 'sent' ? t.mission.log.otaSent(u.name) : t.mission.log.otaApplied(u.name);
     }
     case 'grade': return t.mission.log.grade(m.grade, m.pct);
+    case 'mini': return m.id in t.mission.control.names ? t.mission.log.mini(t.mission.control.names[m.id], m.stars) : null;
     default: return null;
   }
 }

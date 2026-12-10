@@ -13,6 +13,7 @@ import { TR_ACHIEVEMENTS, TR_BOARD_COLORS, TR_EVENTS, TR_PERKS, TR_RESEARCH, TR_
 import { TR_ENCYCLOPEDIA } from '../src/i18n/ency-tr.ts';
 import { log, logText, renderLog } from '../src/i18n/log.ts';
 import { MISSION_UPGRADES, STORM_EVENTS, FLIGHT_EVENTS, WAVES } from '../src/core/content/mission.ts';
+import { MINIS, PREPS } from '../src/core/content/minigames.ts';
 import { TR_MISSION_UPGRADES, TR_STORM_EVENTS } from '../src/i18n/mission-tr.ts';
 
 function use(l: 'en' | 'tr') {
@@ -47,6 +48,11 @@ describe('Turkish content', () => {
     // ground events flown on the probe follow the language of the originals
     expect(FLIGHT_EVENTS.find((e) => e.id === 'brownout')?.name).toBe(TR_EVENTS.brownout.name);
     for (const w of WAVES) expect(t.mission.waves[w.id], w.id).toBeTruthy();
+    for (const l of ['en', 'tr'] as const) {
+      use(l);
+      for (const d of MINIS) { expect(t.mission.control.names[d.id], d.id).toBeTruthy(); expect(t.mission.control.story[d.id], d.id).toBeTruthy(); }
+      for (const p of PREPS) expect(t.mission.control.preps[p.id]?.effect, p.id).toBeTruthy();
+    }
   });
 
   it('has no translations for content that does not exist', () => {
@@ -101,7 +107,7 @@ describe('structured log', () => {
     { k: 'complete' }, { k: 'generation', gen: 2, ap: 5 }, { k: 'speed', speed: 3 }, { k: 'powerOn', speed: 1 },
     { k: 'imported' },
     ...(['accepted', 'launch', 'storm', 'safe', 'resume', 'spare', 'heritage', 'apBonus', 'strike', 'hot', 'cool'] as const).map((key) => ({ k: 'mission', key, v: 2 }) as LogMsg),
-    { k: 'wave', wave: 4 }, { k: 'grade', grade: 'A', pct: 81 },
+    { k: 'wave', wave: 4 }, { k: 'grade', grade: 'A', pct: 81 }, { k: 'mini', id: 'bits', stars: 2 },
     ...(['event', 'fixed', 'autoFixed', 'resolved', 'sent', 'burned', 'failover'] as const).map((ev) => ({ k: 'flight', ev, id: 'sel' }) as LogMsg),
     { k: 'flight', ev: 'event', id: 'brownout' }, { k: 'ota', ev: 'sent', id: 'fdir' }, { k: 'ota', ev: 'applied', id: 'memory_scrubbing' },
   ];

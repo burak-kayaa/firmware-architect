@@ -5,7 +5,7 @@
 import { Music, type MusicCues } from './music.ts';
 
 export type Sfx = 'click' | 'install' | 'installFw' | 'error' | 'alert' | 'unlock' | 'era' | 'achievement' | 'fix' | 'research'
-  | 'hover' | 'hoverPart';
+  | 'hover' | 'hoverPart' | 'miniGood' | 'miniBad' | 'miniTick' | 'miniStage' | 'rumble';
 
 const LOOKAHEAD = 0.35;          // seconds of music scheduled ahead of the audio clock
 const MUSIC_LEVEL = 0.3;         // music at 100 % music volume: about -18 dBFS RMS, effects peak above it
@@ -19,6 +19,7 @@ export class AudioEngine {
   private noise: AudioBuffer | null = null;
   private music: Music | null = null;
   private musicTimer: number | undefined;
+  private long: GainNode | null = null;      // the one long effect (the rocket), so that it can be cut short
   private lastPlayed: Partial<Record<Sfx, number>> = {};
   private cues: MusicCues = { scene: 'ground', era: 1, fan: false, flux: 0, wave: null, blackout: false };
   sfxOn = true;
@@ -78,7 +79,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (!ctx || !this.sfxOn || !this.sfxBus || ctx.state !== 'running') return;
     const now = performance.now();
-    const minGap: Partial<Record<Sfx, number>> = { click: 110, alert: 10_000, error: 250, install: 60, installFw: 60, hover: 45, hoverPart: 70 };
+    const minGap: Partial<Record<Sfx, number>> = { click: 110, alert: 10_000, error: 250, install: 60, installFw: 60, hover: 45, hoverPart: 70, miniTick: 60, miniBad: 80, miniGood: 40 };
     if (now - (this.lastPlayed[name] ?? -1e9) < (minGap[name] ?? 0)) return;
     this.lastPlayed[name] = now;
     this.playAt(name, ctx.currentTime + 0.005);
@@ -119,6 +120,23 @@ export class AudioEngine {
       case 'fix':
         this.tone('triangle', 880, t, 0.06, 0.13);
         this.tone('triangle', 660, t + 0.07, 0.09, 0.13);
+        break;
+      case 'miniGood':
+        this.tone('triangle', 1175, t, 0.05, 0.13);
+        this.tone('triangle', 1568, t + 0.05, 0.08, 0.12);
+        break;
+      case 'miniBad':
+        this.tone('square', 185, t, 0.1, 0.07, 130);
+        break;
+      case 'miniTick':
+        this.tone('sine', 900 * jitter, t, 0.04, 0.09);
+        break;
+      case 'miniStage':
+        this.burst(t, 0.35, 0.2, 320);
+        this.tone('triangle', 240, t, 0.25, 0.13, 480);
+        break;
+      case 'rumble':
+        this.rumble(t, 5.5);
         break;
       case 'unlock':
       case 'research':
@@ -163,6 +181,35 @@ export class AudioEngine {
     src.connect(f).connect(g).connect(this.sfxBus!);
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.02);
+  }
+
+  /** Engines: low noise that swells at ignition and fades as the rocket leaves the air behind. */
+  private rumble(t: number, dur: number): void {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(90, t);
+    f.frequency.exponentialRampToValueAtTime(420, t + 1);
+    f.frequency.exponentialRampToValueAtTime(110, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.7);
+    g.gain.setValueAtTime(0.5, t + 2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const cut = ctx.createGain();
+    src.connect(f).connect(g).connect(cut).connect(this.sfxBus!);
+    src.start(t);
+    src.stop(t + dur + 0.05);
+    this.long = cut;
+  }
+
+  /** Cut the long effect short. */
+  hush(): void {
+    if (this.ctx && this.long) this.long.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+    this.long = null;
   }
 
   // ---- music (src/audio/music.ts) ----
