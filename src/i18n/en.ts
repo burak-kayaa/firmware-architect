@@ -380,6 +380,22 @@ export const en = {
     language: 'Language',
   },
 
+  project: {
+    label: 'Project name',
+    placeholder: 'Optional',
+    suggest: 'Suggest',
+    help: 'Shown in the game and on the cards you share. You can change it in Settings.',
+    title: 'Name your project',
+    ask: 'Your system can have a name now. Your progress stays as it is.',
+    skip: 'Not now',
+    confirm: 'Use this name',
+    named: 'Your system has a name.',
+    ideas: [
+      'Blinky', 'Copper Heart', 'First Light', 'Night Shift', 'Hello World', 'Ohm Sweet Ohm', 'Little Endian', 'Tick Tock', 'Spark', 'Pocket Brain',
+      'Nibble', 'Good Boy Watchdog', 'North Star', 'Stack Smith', 'Quiet Fan', 'Volta', 'Solder & Soul', 'Pathfinder', 'Baud Walk', 'Tiny Giant',
+    ],
+  },
+
   offline: {
     title: 'The system kept running',
     continue: 'Continue',
@@ -552,6 +568,7 @@ export const en = {
     learn: 'Learn',
     launch: 'Launch',
     launchTitle: 'Launch the probe?',
+    launchName: (name: string) => `Painted on its side: ${name}.`,
     launchText: 'After launch the hardware is frozen: configuration and hardware upgrades are final. Firmware can still be sent from Earth, with a delay.',
     launchGoal: (have: string, need: string) => `The probe returns ${have} but the mission needs ${need}. Fly more nodes, a faster link or compression.`,
     // flight
@@ -640,6 +657,7 @@ export const en = {
     endUptime: 'Uptime',
     endDistance: (au: string) => `${au} AU from the Sun. Heliopause crossed.`,
     endStill: 'Your firmware is still running.',
+    endStillNamed: (name: string) => `${name} is still running.`,
     endJourney: 'The journey',
     endFrom: 'From one sensor on a breadboard…',
     endTo: '…to a probe between the stars.',
@@ -896,8 +914,6 @@ export const en = {
     } as Record<string, [string, string]>,
     format: 'Shape',
     formats: { wide: 'Wide', portrait: 'Portrait', story: 'Story' } as Record<string, string>,
-    name: 'System name',
-    namePlaceholder: 'Optional',
     share: 'Share',
     copyImage: 'Copy image',
     download: 'Download image',

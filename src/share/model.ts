@@ -23,7 +23,6 @@ export type CardFormat = 'wide' | 'portrait' | 'story';
 export const FORMATS: Record<CardFormat, { w: number; h: number }> = {
   wide: { w: 1600, h: 900 }, portrait: { w: 1080, h: 1350 }, story: { w: 1080, h: 1920 },
 };
-export const NAME_MAX = 28;
 export const MAX_MARKS = 8;
 
 export interface Cell {
@@ -53,13 +52,11 @@ export interface Card {
 /** The cards this game can show: the mission's only once the probe has flown. */
 export const availableCards = (state: GameState): CardKind[] => CARD_KINDS.filter((k) => k !== 'mission' || launched(state.mission));
 
-export const cleanName = (name: string): string => name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
-
-export function buildCard(state: GameState, kind: CardKind, name = ''): Card {
+export function buildCard(state: GameState, kind: CardKind): Card {
   const snap = snapshotOf(state);
   const stats = statsOf(state);
   const p = platformLine(state, snap, stats);
-  const own = cleanName(name);
+  const own = state.name;
   const gen = state.prestige.generation;
   const card: Card = {
     kind, scene: kind === 'mission' ? 'probe' : 'board',
@@ -195,11 +192,11 @@ function mission(state: GameState): Partial<Card> {
 }
 
 /** The card in words, for a message. */
-export function shareText(state: GameState, name: string, url: string): string {
+export function shareText(state: GameState, url: string): string {
   const S = t.share.text;
   const snap = snapshotOf(state);
   const p = platformLine(state, snap, statsOf(state));
-  const own = cleanName(name);
+  const own = state.name;
   const up = installed(state);
   const m = state.mission;
   return [
@@ -214,7 +211,7 @@ export function shareText(state: GameState, name: string, url: string): string {
   ].join('\n');
 }
 
-export const HOME_URL = 'https://burak-kayaa.github.io/firmware-architect/';
+export const HOME_URL = 'https://firmware.burkaya.com/';
 /** Where a friend can play: this page if it is on the web, the public address otherwise. */
 export function gameUrl(loc: { protocol: string; hostname: string; origin: string; pathname: string }): string {
   const local = !/^https?:$/.test(loc.protocol) || /^(localhost|\[::1\]|(127|10|192\.168)\..*)$/.test(loc.hostname);

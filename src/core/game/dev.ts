@@ -38,6 +38,7 @@ export interface DevStage {
 export function stageState(current: GameState, stage: DevStage, now: number, mission = false): GameState {
   const s = newGame(now, current.events.seed);
   Object.assign(s, {
+    name: current.name,
     settings: { ...current.settings, paused: false },
     achievements: { ...current.achievements },
     prestige: structuredClone(current.prestige),

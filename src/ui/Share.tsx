@@ -7,10 +7,11 @@ import { createBoardRenderer } from '../render/board.ts';
 import { H, W } from '../render/layout.ts';
 import { createProbeRenderer } from '../render/probe.ts';
 import { drawCard, loadCardFonts, planCard } from '../share/draw.ts';
-import { FORMATS, NAME_MAX, availableCards, buildCard, gameUrl, shareText, type CardFormat, type CardKind } from '../share/model.ts';
+import { FORMATS, availableCards, buildCard, gameUrl, shareText, type CardFormat, type CardKind } from '../share/model.ts';
 import { lang, t } from '../i18n/index.ts';
 import { Icon } from './icons.tsx';
 import { Dialog } from './Modals.tsx';
+import { NameField } from './NameField.tsx';
 
 const VIDEO_S = 6;
 const FORMAT_IDS = Object.keys(FORMATS) as CardFormat[];
@@ -40,18 +41,18 @@ export function Share({ card }: { card?: CardKind }) {
   const pick = card ?? prefs.kind;
   const [kind, setKind] = useState<CardKind>(kinds.includes(pick) ? pick : 'showcase');
   const [format, setFormat] = useState<CardFormat>(prefs.format);
-  const [name, setName] = useState(prefs.name);
   const [status, setStatus] = useState('');
   const [left, setLeft] = useState(0);                    // seconds of video still to record
   const ref = useRef<HTMLCanvasElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
+  const name = store.state.name ?? '';
   const url = gameUrl(location);
-  const text = shareText(store.state, name, url);
+  const text = shareText(store.state, url);
   const can = useMemo(() => ({ share: canShareImage(), copy: canCopyImage(), video: videoType() }), []);
   const shape: CardFormat = kind === 'plain' ? 'wide' : format;   // a bare board has the board's shape
   const size = FORMATS[shape];
 
-  useEffect(() => store.actions.saveSharePrefs({ kind, format, name }), [store, kind, format, name]);
+  useEffect(() => store.actions.saveSharePrefs({ kind, format }), [store, kind, format]);
 
   // the picture runs live under the still rest of the card
   useEffect(() => {
@@ -60,7 +61,7 @@ export function Share({ card }: { card?: CardKind }) {
     const still = document.createElement('canvas');
     scene.width = W; scene.height = H;
     still.width = size.w; still.height = size.h;
-    const what = buildCard(store.state, kind, name);
+    const what = buildCard(store.state, kind);
     const { picture } = planCard(kind, shape);
     const board = what.scene === 'board' ? createBoardRenderer(scene) : null;
     const probe = what.scene === 'probe' ? createProbeRenderer(scene) : null;
@@ -128,12 +129,7 @@ export function Share({ card }: { card?: CardKind }) {
           {kind !== 'plain' && <div class="seg share-formats" role="group" aria-label={S.format}>
             {FORMAT_IDS.map((f) => <button key={f} aria-pressed={f === format} disabled={busy} onClick={() => setFormat(f)}>{S.formats[f]}</button>)}
           </div>}
-          {kind !== 'plain' && (
-            <label class="share-name">
-              <span>{S.name}</span>
-              <input type="text" value={name} maxLength={NAME_MAX} disabled={busy} placeholder={S.namePlaceholder} autocomplete="off" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
-            </label>
-          )}
+          {kind !== 'plain' && <NameField value={name} onChange={(x) => store.actions.nameProject(x)} disabled={busy} />}
         </div>
         <div class="share-out">
           <div class="share-actions">

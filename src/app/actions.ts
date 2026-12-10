@@ -8,9 +8,10 @@ import { clearSave, deserialize, exportSave, importSave, saveToStorage, serializ
 import { abortMini, finishMini, miniContext, miniPlayable, miniSeed, prepPicks, sendPreps, startMini } from '../core/game/control.ts';
 import type { CinemaPart } from '../render/launch.ts';
 import type { MiniId, PrepId } from '../core/content/minigames.ts';
-import { CARD_KINDS, FORMATS, NAME_MAX, type CardFormat, type CardKind } from '../share/model.ts';
+import { CARD_KINDS, FORMATS, type CardFormat, type CardKind } from '../share/model.ts';
 import { Lesson } from '../core/minigames/lesson.ts';
 import { createGame } from '../core/minigames/index.ts';
+import { cleanName } from '../core/game/name.ts';
 import { newGame, type GameState, type Settings, type Speed } from '../core/game/state.ts';
 import { UPGRADE_BY_ID } from '../core/content/upgrades.ts';
 import { RESEARCH_BY_ID } from '../core/content/research.ts';
@@ -76,7 +77,7 @@ const MINI_RESULT_S = 6;
 /** Minigames whose lesson the player has seen, on this device. */
 export const LESSONS_KEY = 'firmware-architect/lessons';
 export const SHARE_KEY = 'firmware-architect/share';
-export interface SharePrefs { kind: CardKind; format: CardFormat; name: string }
+export interface SharePrefs { kind: CardKind; format: CardFormat }
 export const PEEK_KEY = 'firmware-architect/peek';
 
 export const saveErrorText = (e: SaveError): string => t.saveErrors[e];
@@ -140,18 +141,44 @@ export class Actions {
 
   /** The last choices of the share dialog (device preference). */
   sharePrefs(): SharePrefs {
-    const out: SharePrefs = { kind: 'showcase', format: 'wide', name: '' };
+    const out: SharePrefs = { kind: 'showcase', format: 'wide' };
     try {
       const raw = JSON.parse(this.kv.getItem(SHARE_KEY) ?? '{}') as Record<string, unknown>;
       if (CARD_KINDS.includes(raw.kind as CardKind)) out.kind = raw.kind as CardKind;
       if (typeof raw.format === 'string' && Object.hasOwn(FORMATS, raw.format)) out.format = raw.format as CardFormat;
-      if (typeof raw.name === 'string') out.name = raw.name.slice(0, NAME_MAX);
     } catch { /* the defaults do */ }
     return out;
   }
 
   saveSharePrefs(p: SharePrefs): void {
     try { this.kv.setItem(SHARE_KEY, JSON.stringify(p)); } catch { /* ignore */ }
+  }
+
+  /** The player's name for the system; '' leaves it unnamed. Saved with the game. */
+  nameProject(name: string): void {
+    this.s.name = cleanName(name);
+    this.store.notify();
+  }
+
+  /** The answer to the one-time question in games that began before systems had names. */
+  answerName(name: string): void {
+    this.s.name = cleanName(name);
+    this.save();
+    this.store.setUi({ modal: null });
+    if (this.s.name) this.store.toast({ kind: 'unlock', title: this.s.name, text: t.project.named });
+  }
+
+  /** The share dialog used to keep a name of its own on the device: a game without one takes it over, once. */
+  adoptName(): void {
+    if (!this.s.started || this.s.name !== null) return;
+    try {
+      const raw = JSON.parse(this.kv.getItem(SHARE_KEY) ?? '{}') as Record<string, unknown>;
+      const name = typeof raw.name === 'string' ? cleanName(raw.name) : '';
+      if (!name) return;
+      this.s.name = name;
+      this.saveSharePrefs(this.sharePrefs());              // without the name
+      this.save();
+    } catch { /* the question does */ }
   }
 
   /** Narrow screens: keep the board visible above the store (device preference). */
@@ -217,8 +244,9 @@ export class Actions {
   togglePause(): void { this.setPaused(!this.s.settings.paused); }
 
   /** First screen: the player picks a speed and powers the board on. */
-  start(speed: Speed): void {
+  start(speed: Speed, name = ''): void {
     this.audio.unlock();
+    this.s.name = cleanName(name);
     this.s.settings = { ...this.s.settings, speed, paused: false };
     this.s.started = true;
     this.s.time.lastSaved = Date.now();

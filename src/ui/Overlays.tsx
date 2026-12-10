@@ -19,15 +19,17 @@ import { n, rate } from './helpers.ts';
 import { MAX_STARS, starTotal } from '../core/content/minigames.ts';
 import { t } from '../i18n/index.ts';
 import { LanguagePicker } from './LanguagePicker.tsx';
+import { NameField } from './NameField.tsx';
 
 // ---------------------------------------------------------------- first screen
 export function StartScreen() {
   const store = useGame();
   const [speed, setSpeed] = useState<Speed>(store.state.settings.speed);
+  const [name, setName] = useState('');
   return (
     <div class="start" role="dialog" aria-modal="true" aria-labelledby="start-title">
       <div class="start-inner">
-        <div class="start-copy">
+        <form class="start-copy" onSubmit={(e) => { e.preventDefault(); store.actions.start(speed, name); }}>
         <div class="start-top">
           <div class="brand"><BrandMark /><span>Firmware Architect</span></div>
           <LanguagePicker label={t.start.language} />
@@ -36,7 +38,7 @@ export function StartScreen() {
         <p class="lede">{t.start.lede}</p>
         <div class="speeds" role="radiogroup" aria-label={t.top.speed}>
           {SPEEDS.map((k) => (
-            <button key={k} class="speed-card" role="radio" aria-checked={speed === k} aria-pressed={speed === k} onClick={() => setSpeed(k)}>
+            <button key={k} type="button" class="speed-card" role="radio" aria-checked={speed === k} aria-pressed={speed === k} onClick={() => setSpeed(k)}>
               <span class="speed-x">×{k}</span>
               <span class="speed-text">
                 <span class="speed-name">{t.start.speeds[k][0]}</span>
@@ -46,8 +48,9 @@ export function StartScreen() {
           ))}
         </div>
         <p class="start-note">{t.start.note}</p>
-        <button class="btn btn-primary" style="padding:10px 22px;font-size:15px" data-autofocus onClick={() => store.actions.start(speed)}>{t.start.powerOn}</button>
-        </div>
+        <NameField value={name} onChange={setName} />
+        <button class="btn btn-primary" style="padding:10px 22px;font-size:15px" data-autofocus type="submit">{t.start.powerOn}</button>
+        </form>
         <div class="board-frame start-board"><BoardView /></div>
       </div>
     </div>
@@ -228,7 +231,7 @@ export function Ending() {
           {T.endUptime} <span class="num ending-uptime">{T.years(Math.floor(days / 365), days % 365)}</span>
         </p>
         <p class={`fade ${k > 6 ? 'in' : ''} num`}>{T.endDistance(au.toFixed(1))}</p>
-        <p class={`fade ending-still ${k > 9 ? 'in' : ''}`}>{T.endStill}</p>
+        <p class={`fade ending-still ${k > 9 ? 'in' : ''}`}>{s.name ? T.endStillNamed(s.name) : T.endStill}</p>
         <div class={`fade ending-journey ${k > 13 ? 'in' : ''}`}>
           <h2>{T.endJourney}</h2>
           <p class="muted">{T.endFrom}</p>

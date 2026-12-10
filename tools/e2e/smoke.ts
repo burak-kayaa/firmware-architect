@@ -96,16 +96,18 @@ function saveAt(minutes: number): string {
   return serialize(run(BOTS[0], minutes * 60, 1).final);
 }
 
-async function openWithSave(browser: Browser, url: string, save: string, viewport: { width: number; height: number }, mobile = false): Promise<Page> {
+/** `legacy`: as saved before systems had names, so the game asks for one. */
+async function openWithSave(browser: Browser, url: string, save: string, viewport: { width: number; height: number }, mobile = false, legacy = false): Promise<Page> {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
   const page = watch(await ctx.newPage(), `shot ${viewport.width}`);
-  await page.addInitScript(([key, data]) => {
+  await page.addInitScript(([key, data, legacy]) => {
     if (sessionStorage.getItem('fa-e2e-inject')) return;
     sessionStorage.setItem('fa-e2e-inject', '1');
     const s = JSON.parse(data);
     s.time.lastSaved = Date.now();
+    if (legacy) delete s.name; else s.name ??= '';
     localStorage.setItem(key, JSON.stringify(s));
-  }, [SAVE_KEY, save] as const);
+  }, [SAVE_KEY, save, legacy] as const);
   await page.goto(url);
   await page.locator('.manual').waitFor();
   await page.waitForTimeout(1600);
@@ -130,10 +132,14 @@ await step('start screen offers three speeds and shows the board', async () => {
 
 await step('power on at ×10', async () => {
   await page.locator('.speed-card', { hasText: '×10' }).click();
+  await page.getByRole('button', { name: 'Suggest' }).click();
+  assert((await page.getByLabel('Project name').inputValue()).length > 2, 'no name suggested');
+  await page.getByLabel('Project name').fill('  İlk   deneme ');
   await page.getByRole('button', { name: 'Power on' }).click();
   await page.locator('.manual').waitFor();
   const pressed = (await page.locator('.speed button[aria-pressed="true"]').innerText()).trim();
   assert(pressed === '×10', `top bar shows ${pressed}`);
+  assert((await page.locator('.platform').innerText()).startsWith('İlk deneme ·'), 'the bench misses the name');
 });
 
 await step('manual operations earn credits', async () => {
@@ -253,7 +259,8 @@ await step('a card about the system can be copied, saved and filmed', async () =
   }
   assert(sizes.size === 3, 'the shapes are the same size');
   await page.locator('.share-kind', { hasText: 'Parts' }).click();
-  await page.getByLabel('System name').fill('Deneme ğşı');
+  assert(await page.getByLabel('Project name').inputValue() === 'İlk deneme', 'the share dialog does not know the name');
+  await page.getByLabel('Project name').fill('Deneme ğşı');
   const file = async (name: RegExp): Promise<string> => {
     const [d] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.getByRole('button', { name }).click()]);
     const bytes = readFileSync(await d.path());
@@ -272,6 +279,28 @@ await step('a card about the system can be copied, saved and filmed', async () =
   assert(/\.(webm|mp4)$/.test(await file(/Record video/)), 'no video');
   await page.keyboard.press('Escape');
   await page.locator('.modal').waitFor({ state: 'detached' });
+});
+
+await step('a game from before names asks for one, once', async () => {
+  for (const answer of ['Pathfinder', '']) {
+    const p = await openWithSave(browser, server.url, saveAt(50), { width: 390, height: 844 }, true, true);
+    const dlg = p.getByRole('dialog', { name: 'Name your project' });
+    await dlg.waitFor();
+    const earned = await credits(p);
+    if (answer) {
+      await dlg.getByLabel('Project name').fill(answer);
+      await p.keyboard.press('Enter');
+    } else await dlg.getByRole('button', { name: 'Not now' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    assert((await p.locator('.platform').innerText()).startsWith(answer || '32'), 'wrong name on the bench');
+    await p.reload();
+    await p.locator('.manual').waitFor();
+    await p.waitForTimeout(800);
+    assert(await p.getByRole('dialog').count() === 0, 'asked again');
+    assert((await p.locator('.platform').innerText()).startsWith(answer || '32'), 'the name is not saved');
+    assert(await credits(p) >= earned * 0.9, 'progress lost');
+    await p.context().close();
+  }
 });
 
 await step('seven logo taps open the hidden developer mode', async () => {
@@ -337,6 +366,7 @@ await step('final mission: prepare, launch and watch the probe', async () => {
   prepare(st, plan);
   configure(st, plan.nodes, plan.margin);
   st.settings.speed = 1;
+  st.name = 'Pathfinder';
   const p = await openWithSave(browser, server.url, serialize(st), { width: 1440, height: 900 });
   await p.locator('.tab-mission').click();
   await p.locator('.ms-summary').waitFor();
@@ -391,6 +421,7 @@ await step('final mission: prepare, launch and watch the probe', async () => {
   await p.locator('.storm-hud-wave', { hasText: 'Alert' }).waitFor();
   await pass.getByRole('button', { name: 'Finish the mission' }).click();
   await p.locator('.ending').waitFor();
+  assert((await p.locator('.ending').innerText()).includes('Pathfinder is still running.'), 'the ending misses the name');
   await p.context().close();
 });
 

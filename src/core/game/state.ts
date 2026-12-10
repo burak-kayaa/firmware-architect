@@ -128,6 +128,7 @@ export interface PrestigeState {
 
 export interface GameState {
   version: number;
+  name: string | null;      // the player's name for the system; '' = left unnamed, null = never asked (old saves)
   credits: number;
   totalCredits: number;     // earned in this generation (prestige formula)
   totalOps: number;         // successful operations in this generation
@@ -161,6 +162,7 @@ export function defaultSettings(): Settings {
 export function newGame(now: number, seed = 0x1234abcd): GameState {
   return {
     version: SAVE_VERSION,
+    name: null,
     credits: 0,
     totalCredits: 0,
     totalOps: 0,

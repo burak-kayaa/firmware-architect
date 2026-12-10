@@ -2,7 +2,7 @@
 
 > **Build. Optimize. Scale. Repeat.**
 
-**Oyna:** [burak-kayaa.github.io/firmware-architect](https://burak-kayaa.github.io/firmware-architect/) (tarayıcıda, kurulum yok)
+**Oyna:** [firmware.burkaya.com](https://firmware.burkaya.com/) (tarayıcıda, kurulum yok)
 
 Gömülü sistemler hakkında 2D pixel-art bir incremental/idle tarayıcı oyunu. Oyuncu, bloklayan super loop
 firmware'li 8-bit bir mikrodenetleyiciyle breadboard üzerinde başlar ve **tek bir sistemi** altı çağ boyunca büyütür:

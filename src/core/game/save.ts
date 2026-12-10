@@ -10,6 +10,7 @@ import { PERK_BY_ID } from '../content/prestige.ts';
 import { CONFIGURABLE, CRUISE_S, FLIGHT_EVENT_BY_ID, INTEGRITY_MAX, MISSION_UPGRADE_BY_ID, SAFE_S, STORM_S, WAVES } from '../content/mission.ts';
 import { MINIS, PREPS } from '../content/minigames.ts';
 import { newMission } from './mission.ts';
+import { cleanName } from './name.ts';
 import {
   SAVE_VERSION, SPEEDS, defaultSettings, newGame,
   type GameState, type LogEntry, type LogKind, type MissionState, type OfflineReport, type Settings,
@@ -100,6 +101,7 @@ export function validate(raw: unknown): LoadResult {
 
   const s: GameState = def;
   s.version = SAVE_VERSION;
+  s.name = typeof raw.name === 'string' ? cleanName(raw.name) : null;
   s.credits = num(raw.credits, 0, 'credits');
   s.totalCredits = num(raw.totalCredits, s.credits, 'totalCredits');
   s.totalOps = num(raw.totalOps, 0, 'totalOps');

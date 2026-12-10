@@ -28,7 +28,7 @@ export function TopBar() {
   return (
     <header class="topbar">
       <div class="brand" onClick={() => store.actions.devTap()}>
-        <BrandMark /><span>Firmware Architect</span>
+        <BrandMark />{s.name ? <span class="brand-name" title={s.name}><small>Firmware Architect</small>{s.name}</span> : <span>Firmware Architect</span>}
         {store.ui.devMode && <button class="dev-tag" title={t.dev.open} aria-label={t.dev.open}>{t.dev.badge}</button>}
       </div>
       <div class="credits">

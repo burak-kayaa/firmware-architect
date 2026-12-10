@@ -89,6 +89,7 @@ function play(takeOver: boolean): void {
     store.state = r.state;
     audio.configure(r.state.settings);
   }
+  actions.adoptName();
   const s = store.state;
   if (s.started) actions.away(s.time.lastSaved, Date.now());   // offline progress since the last save
   store.setUi({ lockedOut: false });

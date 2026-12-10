@@ -8,7 +8,7 @@
 hız modları (×1/×3/×10), hızla ölçeklenen çevrimdışı ilerleme, backend'siz statik tarayıcı oyunu ve baştan sona
 kesintisiz geliştirme talep etti. PWA kararı bana bırakıldı: PWA ve ek olarak tek dosyalık sürüm yapıldı.
 
-Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kayaa/firmware-architect). Yayın: [https://burak-kayaa.github.io/firmware-architect/](https://burak-kayaa.github.io/firmware-architect/)
+Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kayaa/firmware-architect). Yayın: [https://firmware.burkaya.com/](https://firmware.burkaya.com/)
 (GitHub Pages, `main`'e her push'ta `.github/workflows/pages.yml` ile testler + build + deploy).
 
 ## Yapılanlar
@@ -28,6 +28,7 @@ Kaynak: [github.com/burak-kayaa/firmware-architect](https://github.com/burak-kay
 | Son görev | Final Mission "Carrington": Era 7, 3 araştırma, 10 görev yükseltmesi, uçuş konfigürasyonu, fırlatma ve OTA, 12 dk güneş fırtınası, Safe Mode, yedek sonda, sonda sahnesi, final ekranı, Flight Heritage, 7 başarım, 8 ansiklopedi girdisi, EN/TR | [MISSION_CARRINGTON.md](MISSION_CARRINGTON.md), `src/core/game/mission.ts`, `src/ui/MissionPanel.tsx`, `src/render/probe.ts` |
 | Görev Kontrol | Son görevin yedi evresine minigame, yıldızlar, S+ notu, 3 başarım, geliştirici modunda evreye atlama (D-060) | `src/core/minigames/`, `src/core/game/control.ts`, `src/ui/Minigame.tsx` |
 | Paylaşma | Yedi kart türü, üç biçim; görsel, video ve metin olarak paylaşma; bağlantı önizleme görseli (D-064) | `src/share/`, `src/ui/Share.tsx` |
+| Projenin adı | Açılışta isteğe bağlı ad, eski kayıtlara bir kez sorma (D-065) | `src/core/game/name.ts`, `src/ui/NameField.tsx` |
 
 ## Doğrulananlar (2026-12-07, Node 26, Chromium)
 
@@ -61,6 +62,8 @@ adımları, oyun saatinin durması ve müziğin ilk tıklamayla başlaması). Al
 Paylaşma (2026-12-11): `npm run check` baştan sona geçti (14 dosya, 187 test; e2e'de biçimler, PNG ve video indirme, görseli
 ve metni kopyalama). Kartlar oyunun başında, ortasında ve sonunda, üç biçimde incelendi. Telefonun kendi paylaşım menüsü ve
 Safari denenmedi.
+
+Projenin adı (2026-12-11): `npm run check` geçti (15 dosya, 192 test; e2e'de adlı başlangıç, eski kayda bir kez sorma ve finalde ad).
 
 ## Doğrulanmayanlar (dürüst durum)
 
@@ -98,5 +101,6 @@ Safari denenmedi.
 | 2026-12-09 | Son görev "Final Mission: Carrington": tasarım dokümanı, çekirdek, denge botları, arayüz, sonda sahnesi, final ekranı, EN/TR metinler, testler ve dokümanlar (D-048…D-056). |
 | 2026-12-10 | Görev Kontrol: son görevin her evresine isteğe bağlı minigame, yıldız ödülleri ve S+ notu (D-060). |
 | 2026-12-10 | Fırlatma sahnesi; Gecikmeli kumanda yıldızları sondayı soğutuyor, S+ her donanımla ulaşılabilir (D-061). |
+| 2026-12-11 | Projeye ad verme (D-065); paylaşılan bağlantılar ve önizleme `firmware.burkaya.com` adresini kullanıyor. |
 | 2026-12-11 | Sistemi görsel, video ya da metin olarak paylaşma (D-064). |
 | 2026-12-11 | Geliştirici modunda uçuş evrelerini geçme (D-063). Her minigame'in önüne örnek oynanış, daha kısa yönergeler (D-062). Ayarlarda açık olan müzik artık ilk tıklama ya da tuşla başlıyor. |

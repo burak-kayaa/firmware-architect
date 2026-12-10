@@ -21,6 +21,8 @@ import { t } from '../i18n/index.ts';
 import { LanguagePicker } from './LanguagePicker.tsx';
 import { DevPanel } from './DevPanel.tsx';
 import { Share } from './Share.tsx';
+import { NameField } from './NameField.tsx';
+import { cleanName } from '../core/game/name.ts';
 
 export function Modals() {
   const store = useGame();
@@ -39,6 +41,7 @@ export function Modals() {
     case 'confirm-spare': return <ConfirmSpare />;
     case 'mission-offer': return <MissionOffer />;
     case 'dev': return <DevPanel />;
+    case 'name': return <NameProject />;
     case 'share': return <Share card={m.card} />;
   }
 }
@@ -104,6 +107,7 @@ function Settings() {
         <p class="notice"><Icon name="alert" /> {S.noStorage}</p>
       )}
       <h3 class="section-title">{S.game}</h3>
+      <NameField value={s.name ?? ''} onChange={(x) => a.nameProject(x)} help={t.project.help} />
       <div class="field">
         <span class="field-label">{S.language}</span>
         <LanguagePicker label={S.language} />
@@ -342,6 +346,26 @@ function ConfirmPrestige() {
   );
 }
 
+// ---------------------------------------------------------------- the system's name
+/** Asked once in games that began before systems had names (app/feedback.ts); closing it is an answer too. */
+function NameProject() {
+  const store = useGame();
+  const [name, setName] = useState('');
+  const skip = () => store.actions.answerName('');
+  return (
+    <Dialog title={t.project.title} onClose={skip}
+      foot={<>
+        <button class="btn" onClick={skip}>{t.project.skip}</button>
+        <button class="btn btn-primary" disabled={!cleanName(name)} onClick={() => store.actions.answerName(name)}>{t.project.confirm}</button>
+      </>}>
+      <form onSubmit={(e) => { e.preventDefault(); if (cleanName(name)) store.actions.answerName(name); }}>
+        <p>{t.project.ask}</p>
+        <NameField value={name} onChange={setName} autofocus help={t.project.help} />
+      </form>
+    </Dialog>
+  );
+}
+
 // ---------------------------------------------------------------- confirmations
 function ConfirmLaunch() {
   const store = useGame();
@@ -353,6 +377,7 @@ function ConfirmLaunch() {
         <button class="btn btn-primary" onClick={() => store.actions.launch(true)}>{T.launch}</button>
       </>}>
       <p>{T.launchText}</p>
+      {store.state.name && <p>{T.launchName(store.state.name)}</p>}
       <p class="muted" style="font-size:13px">{T.speedLocked}</p>
     </Dialog>
   );

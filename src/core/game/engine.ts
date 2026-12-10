@@ -325,6 +325,7 @@ export function prestige(state: GameState, now: number): number {
   if (!prestigeAvailable(state)) return 0;
   const gained = prestigePointsFor(state.totalCredits);
   const carry: Partial<GameState> = {
+    name: state.name,
     achievements: state.achievements,
     settings: state.settings,
     allTimeOps: state.allTimeOps,

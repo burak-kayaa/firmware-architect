@@ -10,7 +10,7 @@ import { EVENT_BY_ID } from '../core/content/events.ts';
 import { t } from '../i18n/index.ts';
 import { logText, researchUnlocks } from '../i18n/log.ts';
 import { STRIKES, WAVES } from '../core/content/mission.ts';
-import { autoFixAfter, conditionsOf, flightEval, missionOffered } from '../core/game/mission.ts';
+import { autoFixAfter, conditionsOf, flightEval, inFlight, missionOffered } from '../core/game/mission.ts';
 import { miniPlayable } from '../core/game/control.ts';
 import { miniKey } from './actions.ts';
 import { isDiscovered } from '../core/game/engine.ts';
@@ -56,6 +56,7 @@ export class Feedback {
     if (s !== this.state) this.skip();
     const snap = snapshotOf(s);
     this.store.audio.setMusic(musicCues(s, snap.era, this.store.ui));
+    this.askName(s);
     this.offer(s);
     this.offerMini(s);
     if (s.logSeq <= this.seen) return;
@@ -112,6 +113,13 @@ export class Feedback {
       default:
         break;
     }
+  }
+
+  /** A game that began before systems had names asks for one, once, when nothing else is on screen and no probe is flying. */
+  private askName(s: GameState): void {
+    const { ui } = this.store;
+    if (!s.started || s.name !== null || s.pendingOffline || ui.modal !== null || ui.ending || ui.fatal || ui.lockedOut || ui.cinema || inFlight(s.mission)) return;
+    this.store.setUi({ modal: { kind: 'name' } });
   }
 
   /** The mission offer comes as a dialog, once, as soon as the system is finished and nothing else is on screen. */

@@ -380,6 +380,22 @@ export const tr: Dict = {
     language: 'Dil',
   },
 
+  project: {
+    label: 'Projenin adı',
+    placeholder: 'İsteğe bağlı',
+    suggest: 'Öner',
+    help: 'Oyun ekranında ve paylaştığın görsellerde görünür. Ayarlardan değiştirebilirsin.',
+    title: 'Projene bir ad ver',
+    ask: 'Artık sisteminin bir adı olabilir. İlerlemen olduğu gibi duruyor.',
+    skip: 'Şimdi değil',
+    confirm: 'Bu adı kullan',
+    named: 'Sisteminin artık bir adı var.',
+    ideas: [
+      'Kıvılcım', 'Bakır Kalp', 'İlk Işık', 'Gece Vardiyası', 'Merhaba Dünya', 'Lehim Ustası', 'Tik Tak', 'Cep Beyni', 'Nabız', 'Küçük Dev',
+      'Kutup Yıldızı', 'Pusula', 'Karınca', 'Saat Kulesi', 'Sessiz Fan', 'Volta', 'Bit Pazarı', 'Anka', 'Çakmak', 'Uzak Yol',
+    ],
+  },
+
   offline: {
     title: 'Sistem çalışmaya devam etti',
     continue: 'Devam',
@@ -551,6 +567,7 @@ export const tr: Dict = {
     learn: 'Bilgi',
     launch: 'Fırlat',
     launchTitle: 'Sonda fırlatılsın mı?',
+    launchName: (name: string) => `Gövdesinde yazan ad: ${name}.`,
     launchText: 'Fırlatmadan sonra donanım donar: konfigürasyon ve donanım yükseltmeleri kesinleşir. Firmware hâlâ Dünya’dan, gecikmeyle gönderilebilir.',
     launchGoal: (have: string, need: string) => `Sonda ${have} gönderiyor, görev için gereken: ${need}. Daha fazla düğüm, daha hızlı bir bağlantı ya da sıkıştırma gerekli.`,
     cruiseText: (s: string) => `Dünya’dan uzaklaşılıyor. Fırtınaya kalan süre: ${s}.`,
@@ -636,6 +653,7 @@ export const tr: Dict = {
     endUptime: 'Çalışma süresi',
     endDistance: (au: string) => `Güneş’ten ${au} AU uzakta. Heliopause geçildi.`,
     endStill: 'Firmware’in hâlâ çalışıyor.',
+    endStillNamed: (name: string) => `${name} hâlâ çalışıyor.`,
     endJourney: 'Yolculuk',
     endFrom: 'Breadboard üzerindeki tek bir sensörden…',
     endTo: '…yıldızlar arasındaki bir sondaya.',
@@ -892,8 +910,6 @@ export const tr: Dict = {
     } as Record<string, [string, string]>,
     format: 'Biçim',
     formats: { wide: 'Yatay', portrait: 'Dikey', story: 'Hikâye' } as Record<string, string>,
-    name: 'Sistemin adı',
-    namePlaceholder: 'İsteğe bağlı',
     share: 'Paylaş',
     copyImage: 'Görseli kopyala',
     download: 'Görseli indir',

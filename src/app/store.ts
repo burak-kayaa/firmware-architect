@@ -29,6 +29,7 @@ export type Modal =
   | { kind: 'confirm-spare' }
   | { kind: 'mission-offer' }
   | { kind: 'dev' }
+  | { kind: 'name' }
   | { kind: 'share'; card?: CardKind };
 
 export interface Toast { id: number; kind: 'era' | 'achievement' | 'research' | 'unlock' | 'info' | 'warning' | 'event'; title: string; text?: string; until: number }

@@ -8,7 +8,7 @@ import { setLang } from '../src/i18n/index.ts';
 import { H, W } from '../src/render/layout.ts';
 import { planCard } from '../src/share/draw.ts';
 import {
-  CARD_KINDS, FORMATS, HOME_URL, MAX_MARKS, NAME_MAX, availableCards, buildCard, gameUrl, shareText, type CardFormat,
+  CARD_KINDS, FORMATS, HOME_URL, MAX_MARKS, availableCards, buildCard, gameUrl, shareText, type CardFormat,
 } from '../src/share/model.ts';
 
 const T0 = Date.UTC(2026, 0, 1);
@@ -33,7 +33,7 @@ describe('share cards', () => {
           for (const x of c.cells) expect(`${x.label}${x.value ?? ''}${x.sub ?? ''}`, kind).not.toMatch(/undefined|NaN/);
           if (kind !== 'plain' && kind !== 'upgrades') expect(c.cells.length, kind).toBeGreaterThan(0);
         }
-        expect(shareText(s, '', HOME_URL)).not.toMatch(/undefined|NaN/);
+        expect(shareText(s, HOME_URL)).not.toMatch(/undefined|NaN/);
       }
     }
   });
@@ -45,7 +45,7 @@ describe('share cards', () => {
     const s = flown();
     expect(availableCards(s)).toEqual(CARD_KINDS);
     expect(buildCard(s, 'mission')).toMatchObject({ scene: 'probe', grade: s.mission!.grade });
-    expect(shareText(s, '', HOME_URL)).toContain('Carrington');
+    expect(shareText(s, HOME_URL)).toContain('Carrington');
   });
 
   it('number the parts of the list on the board', () => {
@@ -65,12 +65,15 @@ describe('share cards', () => {
     }
   });
 
-  it('carry the name the player gave the system, tidied up', () => {
+  it('carry the name the player gave the system', () => {
     const s = at('e3-mid');
-    expect(buildCard(s, 'showcase', '  My   rover ').title).toBe('My rover');
-    expect(buildCard(s, 'showcase', 'x'.repeat(99)).title).toHaveLength(NAME_MAX);
-    expect(shareText(s, 'My rover', HOME_URL).split('\n')[0]).toBe('My rover · Firmware Architect');
-    expect(shareText(s, ' ', HOME_URL).split('\n').at(-1)).toBe(HOME_URL);
+    const chip = buildCard(s, 'showcase').title;
+    s.name = '';
+    expect(buildCard(s, 'showcase').title).toBe(chip);
+    s.name = 'My rover';
+    expect(buildCard(s, 'showcase')).toMatchObject({ title: 'My rover', detail: expect.stringContaining(chip) });
+    expect(shareText(s, HOME_URL).split('\n')[0]).toBe('My rover · Firmware Architect');
+    expect(shareText(s, HOME_URL).split('\n').at(-1)).toBe(HOME_URL);
   });
 
   it('scale the board by a whole number and keep everything on the card', () => {

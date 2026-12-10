@@ -104,6 +104,7 @@ export function Cinema() {
         style={{ left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px`, transform: on ? 'none' : away ?? 'none', opacity: on || away ? 1 : 0 }} />
       {!cinema.out && (
         <div class="cinema-foot">
+          {store.state.name && !choice && <p class="cinema-name">{store.state.name}</p>}
           <p class="cinema-caption" aria-live="polite">{line && !choice && <span key={line}>{C.captions[line]}</span>}</p>
           {choice ? (
             <div class="mini-card cinema-card">

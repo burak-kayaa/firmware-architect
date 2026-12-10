@@ -55,7 +55,7 @@ export function Bench() {
             <button class="btn btn-primary btn-small" onClick={() => store.actions.setPaused(false)}><Icon name="play" /> {t.bench.resume}</button>
           </div>
         )}
-        {!(gameOn && store.mini?.game) && <p class="platform"><strong>{p.chip}</strong>: {p.detail}</p>}
+        {!(gameOn && store.mini?.game) && <p class="platform">{s.name ? <><strong>{s.name}</strong> · {p.chip}</> : <strong>{p.chip}</strong>}: {p.detail}</p>}
       </div>
       <div class="bench-row">
         <button class="manual" onClick={() => store.actions.manualOp()} title={t.bench.manualTitle} disabled={s.settings.paused}>
@@ -189,6 +189,7 @@ function StormHud() {
   return (
     <div class="storm-hud" role="status" aria-label={T.hud}>
       {m.phase !== 'done' && <StormTimeline m={m} />}
+      {s.name && <div class="storm-hud-name"><Icon name="probe" size={11} /> {s.name}</div>}
       <div class="storm-hud-wave"><b>{label}</b>{wave && m.phase === 'storm' && <span class="num muted"> {clock(wave.end - m.stormT)}</span>}</div>
       {m.phase !== 'done' && (
         <div class="storm-hud-row">
@@ -270,7 +271,7 @@ function FlightEvents() {
   const stats = flightEval(s).stats;
   return (
     <section class="panel flight-events" aria-live="polite">
-      <div class="panel-head"><h2 class="panel-title"><Icon name="probe" size={13} /> {T.hud}</h2></div>
+      <div class="panel-head"><h2 class="panel-title"><Icon name="probe" size={13} /> {T.hud}{s.name && ` · ${s.name}`}</h2></div>
       <div class="panel-body events">
         {m.events.length === 0 && <p class="no-events">{m.hits.total >= 1 ? T.noEventsShield(n(s, Math.floor(m.hits.shield + m.hits.hard + m.hits.ecc))) : T.noEvents}</p>}
         {m.events.map((e) => {

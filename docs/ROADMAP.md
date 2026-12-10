@@ -22,7 +22,7 @@
 
 ### Sonraki işler (önerilen sıra)
 
-1. ~~**Commit ve yayın**~~ ✅ GitHub Pages: https://burak-kayaa.github.io/firmware-architect/ (`main`'e push → otomatik deploy).
+1. ~~**Commit ve yayın**~~ ✅ GitHub Pages: https://firmware.burkaya.com/ (`main`'e push → otomatik deploy).
 2. **Tarayıcılar:** Firefox, Safari (macOS ve iOS) ve Android Chrome'da deneme. PWA kurulumu ve WebAudio kilidi özellikle.
 3. **Playtest #1 (spec §29 hipotezi):** gömülü sistem bilmeyen 5+ oyuncu, ilk 30 dakika. Ölçüt: darboğazı yardımsız teşhis
    edebiliyor mu, hangi hızı seçiyor, nerede bırakıyor.
